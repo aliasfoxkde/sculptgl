@@ -1,0 +1,20 @@
+name = "sculptgl"
+compatibility_date = "2024-08-11"
+
+# Pages configuration - simplified for proper schema compliance
+pages_build_output_dir = "app"
+
+[env.production]
+name = "sculptgl"
+compatibility_date = "2024-08-11"
+
+[env.production.vars]
+ENVIRONMENT = "production"
+
+# Development environment
+[env.development]
+name = "sculptgl-dev"
+compatibility_date = "2024-08-11"
+
+[env.development.vars]
+ENVIRONMENT = "development"

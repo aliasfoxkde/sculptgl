@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Not Available - SculptGL</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #2c2c2c;
+            color: #fff;
+            text-align: center;
+            padding: 50px;
+            margin: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #4a90e2;
+            margin-bottom: 20px;
+        }
+        p {
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+        .note {
+            background: #444;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .back-link {
+            color: #4a90e2;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>API Service Not Available</h1>
+        <p>The requested API endpoint is not available in local development mode.</p>
+        
+        <div class="note">
+            <p><strong>For Developers:</strong></p>
+            <p>External API calls (Sketchfab, Sculpteo, Materialise) are proxied through Cloudflare Workers in production but are not available during local development.</p>
+            <p>The application will gracefully handle these failures and continue to work for local sculpting and file operations.</p>
+        </div>
+        
+        <p><a href="/" class="back-link">← Return to SculptGL</a></p>
+    </div>
+    
+    <script>
+        // Auto-redirect API calls back to main app after a short delay
+        if (window.location.pathname.startsWith('/api/')) {
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

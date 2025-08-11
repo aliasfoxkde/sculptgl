@@ -1,0 +1,75 @@
+﻿<!doctype html>
+<html lang='en'>
+
+<head>
+  <meta charset='utf-8' />
+  <meta name='description' content='SculptGL is a small sculpting application powered by JavaScript and webGL.'>
+  <meta name='author' content='stéphane GINIER'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'>
+
+  <!-- PWA Meta Tags -->
+  <meta name='mobile-web-app-capable' content='yes'>
+  <meta name='apple-mobile-web-app-capable' content='yes'>
+  <meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>
+  <meta name='apple-mobile-web-app-title' content='SculptGL'>
+  <meta name='application-name' content='SculptGL'>
+  <meta name='msapplication-TileColor' content='#4a90e2'>
+  <meta name='theme-color' content='#4a90e2'>
+
+  <title> SculptGL - A WebGL sculpting app </title>
+
+  <!-- PWA Manifest -->
+  <link rel='manifest' href='manifest.json'>
+
+  <!-- PWA Icons -->
+  <link rel='icon' type='image/png' sizes='32x32' href='icons/icon-32x32.png'>
+  <link rel='icon' type='image/png' sizes='16x16' href='icons/icon-16x16.png'>
+  <link rel='apple-touch-icon' sizes='180x180' href='icons/icon-192x192.png'>
+  <link rel='mask-icon' href='icons/icon.svg' color='#4a90e2'>
+
+  <link href='https://fonts.googleapis.com/css?family=Open+Sans:400,600' rel='stylesheet' type='text/css'>
+  <link rel='stylesheet' href='css/yagui.css' type='text/css' />
+
+  <script>
+  'use strict';
+
+  window.sketchfabOAuth2Config = {
+    hostname: 'sketchfab.com',
+    client_id: 'OWoAmrd1QCS9wB54Ly17rMl2i5AHGvDNfmN4pEUH',
+    // doesn't work in localhost? (https?)
+    redirect_uri: window.location.href + 'authSuccess.html'
+  };
+
+  window.addEventListener('load', function () {
+    var app = new window.SculptGL();
+    app.start();
+
+    // Register service worker for PWA functionality (only in production)
+    if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+      navigator.serviceWorker.register('/sw.js')
+        .then(function(registration) {
+          console.log('Service Worker registered successfully:', registration.scope);
+        })
+        .catch(function(error) {
+          console.log('Service Worker registration failed:', error);
+        });
+    }
+  });
+  </script>
+</head>
+
+<body oncontextmenu='return false;'>
+  <input type='file' id='fileopen' multiple style='display: none' />
+  <input type='file' id='backgroundopen' style='display: none' />
+  <input type='file' id='alphaopen' style='display: none' />
+  <input type='file' id='textureopen' style='display: none' />
+  <input type='file' id='matcapopen' style='display: none' />
+
+  <div id='viewport'>
+    <canvas id='canvas'></canvas>
+  </div>
+
+  <script src='sculptgl.js'></script>
+</body>
+
+</html>

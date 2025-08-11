@@ -1,0 +1,14 @@
+# Cloudflare Pages redirects and rewrites
+
+# Handle specific file extensions and known paths first
+/manifest.json /manifest.json 200
+/sw.js /sw.js 200
+/icons/* /icons/:splat 200
+/resources/* /resources/:splat 200
+/css/* /css/:splat 200
+/worker/* /worker/:splat 200
+/lib/* /lib/:splat 200
+
+# API endpoints - return 404 for local development
+# In production, these will be handled by Functions
+/api/* /404.html 200
