@@ -3,7 +3,8 @@
   "short_name": "SculptGL",
   "description": "A powerful WebGL-based 3D sculpting application that runs in your browser",
   "start_url": "/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "background_color": "#2c2c2c",
   "theme_color": "#4a90e2",
   "orientation": "any",
@@ -105,5 +106,34 @@
   "prefer_related_applications": false,
   "edge_side_panel": {
     "preferred_width": 400
-  }
+  },
+  "offline_enabled": true,
+  "features": [
+    "offline-3d-sculpting",
+    "local-file-operations",
+    "webgl-rendering",
+    "touch-controls"
+  ],
+  "capabilities": [
+    "3d-graphics",
+    "file-system-access",
+    "offline-storage"
+  ],
+  "file_handlers": [
+    {
+      "action": "/",
+      "accept": {
+        "model/obj": [".obj"],
+        "model/stl": [".stl"],
+        "model/ply": [".ply"],
+        "application/sgl": [".sgl"]
+      }
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+sculptgl",
+      "url": "/?model=%s"
+    }
+  ]
 }

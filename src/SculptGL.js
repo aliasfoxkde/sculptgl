@@ -5,6 +5,7 @@ import Tablet from 'misc/Tablet';
 import Enums from 'misc/Enums';
 import Utils from 'misc/Utils';
 import Scene from 'Scene';
+import OfflineManager from 'misc/OfflineManager';
 import Multimesh from 'mesh/multiresolution/Multimesh';
 
 var MOUSE_LEFT = 1;
@@ -25,6 +26,9 @@ class SculptGL extends Scene {
     this._lastMouseX = 0;
     this._lastMouseY = 0;
     this._lastScale = 0;
+
+    // offline functionality
+    this._offlineManager = null;
 
     // NOTHING, MASK_EDIT, SCULPT_EDIT, CAMERA_ZOOM, CAMERA_ROTATE, CAMERA_PAN, CAMERA_PAN_ZOOM_ALT
     this._action = Enums.Action.NOTHING;

@@ -16,6 +16,9 @@ import Primitives from 'drawables/Primitives';
 import StateManager from 'states/StateManager';
 import RenderData from 'mesh/RenderData';
 import Rtt from 'drawables/Rtt';
+import OfflineManager from 'misc/OfflineManager';
+import WebGLOfflineSupport from 'misc/WebGLOfflineSupport';
+import MobileOptimizer from 'misc/MobileOptimizer';
 import ShaderLib from 'render/ShaderLib';
 import MeshStatic from 'mesh/meshStatic/MeshStatic';
 import WebGLCaps from 'render/WebGLCaps';
@@ -96,6 +99,11 @@ class Scene {
     this._gui.initGui();
     this.onCanvasResize();
 
+    // Initialize offline functionality
+    this._offlineManager = new OfflineManager(this);
+    this._webglOfflineSupport = new WebGLOfflineSupport(this._gl);
+    this._mobileOptimizer = new MobileOptimizer(this);
+
     var modelURL = getOptionsURL().modelurl;
     if (modelURL) this.addModelURL(modelURL);
     else this.addSphere();
@@ -150,6 +158,10 @@ class Scene {
 
   getGui() {
     return this._gui;
+  }
+
+  getOfflineManager() {
+    return this._offlineManager;
   }
 
   getMeshes() {
