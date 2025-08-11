@@ -11,10 +11,10 @@ compatibility_date = "2024-08-11"
 [env.production.vars]
 ENVIRONMENT = "production"
 
-# Development environment
-[env.development]
+# Preview environment (renamed from development for Cloudflare Pages compatibility)
+[env.preview]
 name = "sculptgl-dev"
 compatibility_date = "2024-08-11"
 
-[env.development.vars]
-ENVIRONMENT = "development"
+[env.preview.vars]
+ENVIRONMENT = "preview"
