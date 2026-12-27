@@ -1,37 +1,40 @@
-Status
-======
+# SimpleSculpt3D
 
-I don't maintain Sculptgl anymore (except small/minor fixes).
+SimpleSculpt3D is the Rust and WebAssembly successor experiment for SculptGL. It keeps the first sculpting workflow small: shape a starter sphere, paint vertex colors, and share the mesh with OxyBrush.
 
-SculptGL - WebGL sculpting
-==========================
+**Try it:** [aliasfoxkde.github.io/sculptgl](https://aliasfoxkde.github.io/sculptgl/)
 
-You can try it [**here**](http://stephaneginier.com/sculptgl).
+## Use it
 
-Additional information can be found on the [website](http://stephaneginier.com/).
+- Drag on the mesh in **Sculpt** mode to shape it. Pick Draw, Clay, Inflate, or Smooth and tune size and strength.
+- Choose **Paint** and drag to paint vertex color. Choose **Orbit / pan** and drag to turn the view. Scroll to zoom.
+- Drop an OxyBrush `.oxb` project or OBJ mesh onto the viewport.
+- Save the native OxyBrush `.oxb` project, export OBJ, or export colored PLY for OxyBrush and other mesh tools.
 
-Tools
-=====
+The browser build runs locally and does not upload meshes. The editor is a proof of concept: it currently focuses on a single active piece and a short tool list. It does not claim parity with the full SculptGL feature set, FireCraft's 2D feature set, or every OxyBrush import/export option. STL, glTF/GLB, and 3MF interchange are follow-up work; OxyBrush project files remain the recommended round-trip format for this slice.
 
-Nodejs needs to be installed [nodejs](http://nodejs.org/).
+## FireCraft extension
 
-Then for the browser build :
-```
-yarn # npm install
-yarn dev # npm run dev (npm run release for final build, npm run website should not be used)
-// visit app/index.html
-```
+The bundled FireCraft extension is named **SimpleSculpt3D** and stays disabled until enabled in Extensions. It opens this companion workspace. This first integration exchanges complete `.oxb` projects and interoperable OBJ/PLY meshes; 3D objects are not yet native FireCraft canvas objects.
 
-For standalone :
-```
-yarn add electron
-yarn add electron-packager
-yarn standalone
+## Build locally
+
+Install Rust 1.99.1 and the `wasm32-unknown-unknown` target. Install Trunk, then run:
+
+```sh
+cd rust-app
+trunk serve
 ```
 
-Credits
-=======
+Build the GitHub Pages site with:
 
-#### Environments
+```sh
+cd rust-app
+trunk build --release --dist ../public --public-url /sculptgl/
+```
 
-The raw environments are from https://hdrihaven.com/hdris
+The shared sculpt session uses OxyBrush's Rust project and mesh crates pinned to upstream commit [`a361351c9cedbfcfe9e72c628f912004ac772717`](https://github.com/crisprintsstuff/OxyBrush/commit/a361351c9cedbfcfe9e72c628f912004ac772717). OxyBrush is dual-licensed under MIT or Apache-2.0; see [OxyBrush licensing](https://github.com/crisprintsstuff/OxyBrush#license) for its code and asset terms.
+
+## License
+
+The original SculptGL repository code remains under the repository's MIT license. SimpleSculpt3D code in this repository is also MIT-licensed, with OxyBrush dependencies retaining their upstream licenses.

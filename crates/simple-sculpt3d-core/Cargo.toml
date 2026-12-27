@@ -1,0 +1,13 @@
+[package]
+name = "simple-sculpt3d-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Small shared sculpting session for SculptGL Rust and FireCraft SimpleSculpt3D"
+
+[dependencies]
+glam = "0.34"
+oxy-doc = { git = "https://github.com/crisprintsstuff/OxyBrush.git", rev = "a361351c9cedbfcfe9e72c628f912004ac772717" }
+oxy-io = { git = "https://github.com/crisprintsstuff/OxyBrush.git", rev = "a361351c9cedbfcfe9e72c628f912004ac772717" }
+oxy-mesh = { git = "https://github.com/crisprintsstuff/OxyBrush.git", rev = "a361351c9cedbfcfe9e72c628f912004ac772717" }
+oxy-web = { git = "https://github.com/crisprintsstuff/OxyBrush.git", rev = "a361351c9cedbfcfe9e72c628f912004ac772717" }
