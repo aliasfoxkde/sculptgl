@@ -47,7 +47,7 @@ This inventory is from the pinned source revision and its README, not a claim ab
 | 3MF | Export, with separate pieces in millimetres | Not exposed. |
 | OxyBrush 6 web-WASM ZIP | Separately shipped browser package | Not loaded; this POC compiles the pinned Rust crates into its WASM app. |
 
-The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app must make those limits visible and verify them. The format list above is a roadmap inventory only. Each future format must pass independent fixture and round-trip checks before the UI advertises it.
+The app now rejects source files over 32 MiB before decoding. OxyBrush additionally enforces decoded-data, vertex, and triangle limits on its `.oxb`/OBJ paths. The app still needs to surface those decoded limits and verify valid boundary files. The format list above is a roadmap inventory only. Each future format must pass independent fixture and round-trip checks before the UI advertises it.
 
 ### Phase 0 — keep the evidence ledger current
 
@@ -109,11 +109,11 @@ Complete independent-reader checks for the four current formats and benchmark th
 
 ## Current evidence and exact heads
 
-- SculptGL source: update this receipt to the commit that contains the current hardening and ledger refresh.
+- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `bace4c0c347c4d72b260854dda5cb18e7c9efd67`.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
 - Pages artifact: `gh-pages` at `dd22fbce2199955ad6d637f2f131c71cf807f86e`; GitHub Pages reported `built` and the URL returned HTTP 200.
 - SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 18 passed after the input and cancellation hardening pass.
-- Browser build: `trunk build --release --dist ../public --public-url /sculptgl/`, passed; the target is `wasm32-unknown-unknown`.
+- Browser build: `HOST_BUILD_LEASE_ACTIVE=1 RUSTUP_TOOLCHAIN=1.99.1 trunk build --release --dist ../public --public-url /sculptgl/`, passed at source `bace4c0c347c4d72b260854dda5cb18e7c9efd67`; the target is `wasm32-unknown-unknown`.
 - FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
 - Chromium browser screenshots plus OBJ, paint, and Undo smoke details: [browser evidence](evidence/SIMPLE-SCULPT3D-BROWSER-SMOKE-2026-12-28.md). The latest artifact imported the OBJ and updated status without another UI interaction.
 - Remote GitHub Actions CI was not available under the account billing/spending gate. The exact local build and test receipts above are the current evidence.

@@ -4,7 +4,7 @@
 
 - Public preview: <https://aliasfoxkde.github.io/sculptgl/>
 - GitHub Pages source commit: `dd22fbce2199955ad6d637f2f131c71cf807f86e`
-- Source branch commit: `80e241ae13ffb1d45f02bb774c73946411c4c013`
+- Source branch commit: `bace4c0c347c4d72b260854dda5cb18e7c9efd67` (updated cancellation/input hardening build; original screenshots still show the unchanged mesh layout and paint/import workflow).
 - Renderer and import behavior were built with Trunk 0.22.2, Rust 1.99.1, and the pinned OxyBrush source revision `a361351c9cedbfcfe9e72c628f912004ac772717`.
 - Chromium console: no errors; one Chromium notice says SRI is ignored for a preload resource.
 
@@ -13,7 +13,7 @@
 - Default starter mesh rendered at 1440×900 and 390×844.
 - At 390×844, the top file and history actions, canvas, and bottom tool controls remained visible.
 - Opened the in-browser file chooser and selected `simple-sculpt3d-browser-test.obj`, containing one triangle. The starter sphere was replaced; the status showed the opened filename and one triangle.
-- Pinch/orbit state change, buffered paint commit/miss, and viewport z-buffer unit tests pass; the full 13-test app suite passed on the same source tree.
+- Pinch/orbit state change, buffered paint commit/miss/cancel, malformed imports, oversized import rejection, and viewport z-buffer tests pass; the full 18-test app suite and release WASM build passed on the source commit above.
 - Selecting the OBJ in Chromium updated the viewport and status within 1.2 seconds without requiring another user action.
 - At 390×844, used Paint and dragged over the starter sphere. A red stroke appeared and the status reported “Mesh edit recorded.” Undo restored the original sphere and reported “Undid the last mesh edit.”
 
