@@ -8,6 +8,7 @@ SimpleSculpt3D is the Rust and WebAssembly successor experiment for SculptGL. It
 
 - Drag on the mesh in **Sculpt** mode to shape it. Pick Draw, Clay, Inflate, or Smooth and tune size and strength.
 - Choose **Paint** and drag to paint vertex color. Choose **Orbit / move view** and drag to turn the view. Scroll to zoom.
+- On touch screens, one finger uses the selected tool; pinch zooms and two-finger drag orbits the view.
 - Open or drop an OxyBrush `.oxb` project, OBJ mesh, STL mesh, or PLY mesh.
 - Save the native OxyBrush `.oxb` project, or export OBJ, colored PLY, or STL.
 

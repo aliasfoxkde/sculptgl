@@ -324,6 +324,31 @@ impl eframe::App for SculptApp {
 
 impl SculptApp {
     fn handle_viewport_input(&mut self, rect: Rect, response: &egui::Response) {
+        let multi_touch = response.ctx.input(|input| input.multi_touch());
+        if let Some(gesture) = multi_touch {
+            if apply_multitouch(
+                &mut self.session,
+                rect,
+                gesture.center_pos,
+                gesture.translation_delta,
+                gesture.zoom_delta,
+            ) {
+                if let Some(before) = self.pending_before.take() {
+                    if self.tool == Tool::Sculpt {
+                        self.session.end_stroke();
+                    }
+                    let saved = push_bounded_snapshot(&mut self.undo, before);
+                    self.redo.clear();
+                    self.status = if saved {
+                        "Mesh edit recorded".to_string()
+                    } else {
+                        "Mesh edit completed; this project is too large for undo history."
+                            .to_string()
+                    };
+                }
+                return;
+            }
+        }
         let aspect = (rect.width() / rect.height().max(1.0)).max(0.01);
         if response.drag_started() {
             self.last_orbit_delta = Vec2::ZERO;
@@ -409,6 +434,23 @@ impl SculptApp {
             self.session.zoom(-scroll * 0.001);
         }
     }
+}
+
+fn apply_multitouch(
+    session: &mut SculptSession,
+    rect: Rect,
+    center: Pos2,
+    translation: Vec2,
+    zoom_delta: f32,
+) -> bool {
+    if !rect.contains(center) {
+        return false;
+    }
+    session.orbit(translation.x * 0.008, translation.y * 0.008);
+    if zoom_delta.is_finite() && zoom_delta > 0.0 && (zoom_delta - 1.0).abs() > 0.001 {
+        session.zoom(-zoom_delta.clamp(0.1, 10.0).ln());
+    }
+    true
 }
 
 fn push_bounded_snapshot(stack: &mut Vec<Vec<u8>>, snapshot: Vec<u8>) -> bool {
@@ -668,6 +710,8 @@ fn main() {
         };
         let pending_files = Rc::new(RefCell::new(Vec::new()));
         let change_pending = Rc::clone(&pending_files);
+        let repaint_context = Rc::new(RefCell::new(None::<egui::Context>));
+        let change_repaint_context = Rc::clone(&repaint_context);
         let change = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(
             move |event: web_sys::Event| {
                 let Some(input) = event
@@ -681,12 +725,16 @@ fn main() {
                 };
                 let name = file.name();
                 let pending = Rc::clone(&change_pending);
+                let repaint_context = Rc::clone(&change_repaint_context);
                 wasm_bindgen_futures::spawn_local(async move {
                     let result = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
                         .await
                         .map(|buffer| js_sys::Uint8Array::new(&buffer).to_vec())
                         .map_err(|_| "Could not read the selected file.".to_string());
                     pending.borrow_mut().push((name, result));
+                    if let Some(context) = repaint_context.borrow().as_ref() {
+                        context.request_repaint();
+                    }
                 });
             },
         );
@@ -697,7 +745,8 @@ fn main() {
             .start(
                 canvas,
                 eframe::WebOptions::default(),
-                Box::new(move |_| {
+                Box::new(move |creation_context| {
+                    *repaint_context.borrow_mut() = Some(creation_context.egui_ctx.clone());
                     let mut app = SculptApp::default();
                     app.pending_files = Rc::clone(&pending_files);
                     Ok(Box::new(app))
@@ -915,6 +964,29 @@ mod tests {
         );
 
         assert!(pixels.iter().any(|color| color.g() > color.r()));
+    }
+
+    #[test]
+    fn multitouch_translation_and_pinch_change_the_view() {
+        let mut session = SculptSession::new();
+        let before = session.view_projection(1.0);
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(100.0));
+
+        assert!(apply_multitouch(
+            &mut session,
+            rect,
+            Pos2::new(50.0, 50.0),
+            Vec2::new(12.0, -8.0),
+            1.2,
+        ));
+        assert_ne!(session.view_projection(1.0), before);
+        assert!(!apply_multitouch(
+            &mut session,
+            rect,
+            Pos2::new(120.0, 120.0),
+            Vec2::ZERO,
+            1.0,
+        ));
     }
 
     fn apply_sample_stroke(session: &mut SculptSession) {
