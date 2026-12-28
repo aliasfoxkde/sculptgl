@@ -457,8 +457,8 @@ fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
         let mut z = 0.0;
         let mut light = 0.0;
         let mut color = Vec3::ZERO;
-        let mut normal_sum = Vec3::ZERO;
         let mut center = Vec3::ZERO;
+        let mut positions = Vec::with_capacity(3);
         for index in tri {
             let base = *index as usize * 10;
             if base + 9 >= vertices.len() {
@@ -472,19 +472,25 @@ fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
                 points.clear();
                 break;
             };
+            if ndc[0].abs() > 1.0 || ndc[1].abs() > 1.0 || !(-1.0..=1.0).contains(&ndc[2]) {
+                points.clear();
+                break;
+            }
             points.push(Pos2::new(
                 rect.left() + (ndc[0] + 1.0) * 0.5 * rect.width(),
                 rect.top() + (1.0 - ndc[1]) * 0.5 * rect.height(),
             ));
             z += ndc[2];
             let normal = Vec3::new(vertices[base + 3], vertices[base + 4], vertices[base + 5]);
-            normal_sum += normal;
-            center += Vec3::new(vertices[base], vertices[base + 1], vertices[base + 2]);
+            let position = Vec3::new(vertices[base], vertices[base + 1], vertices[base + 2]);
+            positions.push(position);
+            center += position;
             light += normal.dot(Vec3::new(-0.25, 0.45, 1.0).normalize()).max(0.0);
             color += Vec3::new(vertices[base + 6], vertices[base + 7], vertices[base + 8]);
         }
         if points.len() == 3 {
-            if normal_sum.normalize_or_zero().dot(camera - center / 3.0) <= 0.0 {
+            let face = (positions[1] - positions[0]).cross(positions[2] - positions[0]);
+            if face.dot(camera - center / 3.0) <= 0.0 {
                 continue;
             }
             let base = color / 3.0;
