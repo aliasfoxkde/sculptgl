@@ -1,6 +1,6 @@
 #![cfg_attr(not(target_arch = "wasm32"), windows_subsystem = "windows")]
 
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use glam::Vec3;
 use simple_sculpt3d_core::{Brush, SculptSession, project_point};
 #[cfg(target_arch = "wasm32")]
@@ -31,6 +31,7 @@ struct SculptApp {
     pending_before: Option<Vec<u8>>,
     last_orbit_delta: Vec2,
     status: String,
+    render_texture: Option<egui::TextureHandle>,
     #[cfg(target_arch = "wasm32")]
     pending_files: Rc<RefCell<Vec<(String, Result<Vec<u8>, String>)>>>,
 }
@@ -50,6 +51,7 @@ impl Default for SculptApp {
             pending_before: None,
             last_orbit_delta: Vec2::ZERO,
             status: "Drag on the mesh to sculpt. Choose Paint to add vertex color.".to_string(),
+            render_texture: None,
             #[cfg(target_arch = "wasm32")]
             pending_files: Rc::default(),
         }
@@ -299,7 +301,7 @@ impl eframe::App for SculptApp {
                 let available = ui.available_size();
                 let (rect, response) = ui.allocate_exact_size(available, Sense::drag());
                 self.handle_viewport_input(rect, &response);
-                paint_mesh(ui, rect, &self.session);
+                paint_mesh(ui, rect, &self.session, &mut self.render_texture);
                 if response.hovered() && self.tool != Tool::Orbit {
                     if let Some(pointer) = response.hover_pos() {
                         ui.painter().circle_stroke(
@@ -446,67 +448,147 @@ fn ndc_y(rect: Rect, pointer: Pos2) -> f32 {
     1.0 - ((pointer.y - rect.top()) / rect.height().max(1.0)) * 2.0
 }
 
-fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
+fn paint_mesh(
+    ui: &egui::Ui,
+    rect: Rect,
+    session: &SculptSession,
+    texture: &mut Option<egui::TextureHandle>,
+) {
     let matrix = session.view_projection(rect.width() / rect.height().max(1.0));
-    let camera = Vec3::from_array(session.camera_position());
     let vertices = session.vertices();
     let indices = session.indices();
-    let mut triangles = Vec::with_capacity(indices.len() / 3);
+    let width = (rect.width().round() as usize).clamp(1, 2048);
+    let height = (rect.height().round() as usize).clamp(1, 2048);
+    let mut pixels = vec![Color32::TRANSPARENT; width * height];
+    let mut depth = vec![f32::INFINITY; width * height];
+    let light_direction = Vec3::new(-0.25, 0.45, 1.0).normalize();
     for tri in indices.chunks_exact(3) {
-        let mut points = Vec::with_capacity(3);
-        let mut z = 0.0;
-        let mut light = 0.0;
-        let mut color = Vec3::ZERO;
-        let mut center = Vec3::ZERO;
-        let mut positions = Vec::with_capacity(3);
-        for index in tri {
+        let mut screen = [Pos2::ZERO; 3];
+        let mut ndc_depth = [0.0; 3];
+        let mut colors = [Vec3::ZERO; 3];
+        let mut lights = [0.0; 3];
+        let mut valid = true;
+        for (slot, index) in tri.iter().enumerate() {
             let base = *index as usize * 10;
             if base + 9 >= vertices.len() {
-                points.clear();
+                valid = false;
                 break;
             }
             let Some(ndc) = project_point(
                 matrix,
                 [vertices[base], vertices[base + 1], vertices[base + 2]],
             ) else {
-                points.clear();
+                valid = false;
                 break;
             };
-            if ndc[0].abs() > 1.0 || ndc[1].abs() > 1.0 || !(-1.0..=1.0).contains(&ndc[2]) {
-                points.clear();
-                break;
-            }
-            points.push(Pos2::new(
-                rect.left() + (ndc[0] + 1.0) * 0.5 * rect.width(),
-                rect.top() + (1.0 - ndc[1]) * 0.5 * rect.height(),
-            ));
-            z += ndc[2];
+            screen[slot] = Pos2::new(
+                (ndc[0] + 1.0) * 0.5 * width as f32,
+                (1.0 - ndc[1]) * 0.5 * height as f32,
+            );
+            ndc_depth[slot] = ndc[2];
             let normal = Vec3::new(vertices[base + 3], vertices[base + 4], vertices[base + 5]);
-            let position = Vec3::new(vertices[base], vertices[base + 1], vertices[base + 2]);
-            positions.push(position);
-            center += position;
-            light += normal.dot(Vec3::new(-0.25, 0.45, 1.0).normalize()).max(0.0);
-            color += Vec3::new(vertices[base + 6], vertices[base + 7], vertices[base + 8]);
+            lights[slot] = normal.dot(light_direction).max(0.0);
+            colors[slot] = Vec3::new(vertices[base + 6], vertices[base + 7], vertices[base + 8]);
         }
-        if points.len() == 3 {
-            let face = (positions[1] - positions[0]).cross(positions[2] - positions[0]);
-            if face.dot(camera - center / 3.0) <= 0.0 {
+        if !valid {
+            continue;
+        }
+
+        rasterize_triangle(
+            &mut pixels,
+            &mut depth,
+            width,
+            height,
+            screen,
+            ndc_depth,
+            colors,
+            lights,
+        );
+    }
+    let image = egui::ColorImage::new([width, height], pixels);
+    let render_texture = texture.get_or_insert_with(|| {
+        ui.ctx().load_texture(
+            "simple-sculpt3d-viewport",
+            image.clone(),
+            egui::TextureOptions::LINEAR,
+        )
+    });
+    render_texture.set(image, egui::TextureOptions::LINEAR);
+    ui.painter().image(
+        render_texture.id(),
+        rect,
+        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+        Color32::WHITE,
+    );
+}
+
+fn rasterize_triangle(
+    pixels: &mut [Color32],
+    depth: &mut [f32],
+    width: usize,
+    height: usize,
+    points: [Pos2; 3],
+    point_depth: [f32; 3],
+    colors: [Vec3; 3],
+    lights: [f32; 3],
+) {
+    let min_x = points
+        .iter()
+        .map(|p| p.x.floor() as i32)
+        .min()
+        .unwrap_or(0)
+        .clamp(0, width as i32 - 1);
+    let max_x = points
+        .iter()
+        .map(|p| p.x.ceil() as i32)
+        .max()
+        .unwrap_or(0)
+        .clamp(0, width as i32 - 1);
+    let min_y = points
+        .iter()
+        .map(|p| p.y.floor() as i32)
+        .min()
+        .unwrap_or(0)
+        .clamp(0, height as i32 - 1);
+    let max_y = points
+        .iter()
+        .map(|p| p.y.ceil() as i32)
+        .max()
+        .unwrap_or(0)
+        .clamp(0, height as i32 - 1);
+    let denominator = (points[1].y - points[2].y) * (points[0].x - points[2].x)
+        + (points[2].x - points[1].x) * (points[0].y - points[2].y);
+    if denominator.abs() < f32::EPSILON {
+        return;
+    }
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            let a = ((points[1].y - points[2].y) * (px - points[2].x)
+                + (points[2].x - points[1].x) * (py - points[2].y))
+                / denominator;
+            let b = ((points[2].y - points[0].y) * (px - points[2].x)
+                + (points[0].x - points[2].x) * (py - points[2].y))
+                / denominator;
+            let c = 1.0 - a - b;
+            if a < 0.0 || b < 0.0 || c < 0.0 {
                 continue;
             }
-            let base = color / 3.0;
-            let shade = 0.35 + (light / 3.0) * 0.65;
-            let fill = Color32::from_rgb(
-                (base.x * shade * 255.0).clamp(0.0, 255.0) as u8,
-                (base.y * shade * 255.0).clamp(0.0, 255.0) as u8,
-                (base.z * shade * 255.0).clamp(0.0, 255.0) as u8,
+            let index = y as usize * width + x as usize;
+            let z = a * point_depth[0] + b * point_depth[1] + c * point_depth[2];
+            if z >= depth[index] {
+                continue;
+            }
+            depth[index] = z;
+            let color = colors[0] * a + colors[1] * b + colors[2] * c;
+            let shade = 0.35 + (lights[0] * a + lights[1] * b + lights[2] * c) * 0.65;
+            pixels[index] = Color32::from_rgb(
+                (color.x * shade * 255.0).clamp(0.0, 255.0) as u8,
+                (color.y * shade * 255.0).clamp(0.0, 255.0) as u8,
+                (color.z * shade * 255.0).clamp(0.0, 255.0) as u8,
             );
-            triangles.push((z / 3.0, points, fill));
         }
-    }
-    triangles.sort_by(|a, b| b.0.total_cmp(&a.0));
-    for (_, points, color) in triangles {
-        ui.painter()
-            .add(Shape::convex_polygon(points, color, Stroke::NONE));
     }
 }
 
@@ -800,6 +882,39 @@ mod tests {
         assert_eq!(app.session.save_project(), before_expected);
         app.redo_once();
         assert_eq!(app.session.save_project(), after);
+    }
+
+    #[test]
+    fn software_depth_buffer_keeps_the_nearer_triangle_visible() {
+        let points = [
+            Pos2::new(0.0, 0.0),
+            Pos2::new(4.0, 0.0),
+            Pos2::new(0.0, 4.0),
+        ];
+        let mut pixels = vec![Color32::TRANSPARENT; 16];
+        let mut depth = vec![f32::INFINITY; 16];
+        rasterize_triangle(
+            &mut pixels,
+            &mut depth,
+            4,
+            4,
+            points,
+            [0.5; 3],
+            [Vec3::X; 3],
+            [0.0; 3],
+        );
+        rasterize_triangle(
+            &mut pixels,
+            &mut depth,
+            4,
+            4,
+            points,
+            [-0.5; 3],
+            [Vec3::Y; 3],
+            [0.0; 3],
+        );
+
+        assert!(pixels.iter().any(|color| color.g() > color.r()));
     }
 
     fn apply_sample_stroke(session: &mut SculptSession) {
