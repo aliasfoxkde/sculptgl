@@ -102,3 +102,14 @@ The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app mu
 ## Immediate next action
 
 Complete physical touch-device gesture checks, then continue with Phase 2 paint-stroke quality and Phase 3 performance measurement. Keep the stated OxyBrush support matrix and FireCraft companion boundary until their gates pass.
+
+## Current evidence and exact heads
+
+- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `9ec17db928d572d79dab69b923d5005701a1d0b7`.
+- FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
+- Pages artifact: `gh-pages` at `e697971f9ac28cb802cafd63f2ca5c7a9da439aa`; GitHub Pages reported `built` and the URL returned HTTP 200.
+- SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 10 passed.
+- Browser build: `trunk build --release --dist ../public --public-url /sculptgl/`, passed; the target is `wasm32-unknown-unknown`.
+- FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
+- Chromium browser screenshots and OBJ picker smoke details: [browser evidence](evidence/SIMPLE-SCULPT3D-BROWSER-SMOKE-2026-12-28.md).
+- Remote GitHub Actions CI was not available under the account billing/spending gate. The exact local build and test receipts above are the current evidence.
