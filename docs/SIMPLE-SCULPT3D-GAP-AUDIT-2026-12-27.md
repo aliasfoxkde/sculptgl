@@ -2,9 +2,9 @@
 
 ## Current baseline
 
-This is a tested proof of concept, not a finished SculptGL rewrite or a FireCraft mesh editor. The standalone Rust app uses OxyBrush Rust crates pinned to `a361351c9cedbfcfe9e72c628f912004ac772717`. The UI offers one starter sphere, Draw/Clay/Inflate/Smooth sculpting, vertex color paint, orbit, zoom, bounded undo/redo snapshots, `.oxb` open/save, OBJ and STL import/export, and colored PLY import/export. A browser file picker now complements desktop drag/drop. The CPU viewport uses a per-pixel depth buffer. Paint samples update a working project in memory and commit once when the stroke ends.
+This is a tested proof of concept, not a finished SculptGL rewrite or a FireCraft mesh editor. The standalone Rust app uses OxyBrush Rust crates pinned to `a361351c9cedbfcfe9e72c628f912004ac772717`. The UI offers one starter sphere, Draw/Clay/Inflate/Smooth sculpting, vertex color paint, orbit, zoom, bounded undo/redo snapshots, `.oxb` open/save, OBJ and STL import/export, and colored PLY import/export. A browser file picker now complements desktop drag/drop. The CPU viewport uses a per-pixel depth buffer. Paint samples update a working project in memory and commit once when the stroke ends. The app rejects any file larger than 32 MiB before codec work or history snapshots, and interrupted sculpt/paint gestures explicitly roll back.
 
-The FireCraft change is a disabled-by-default launcher. It opens the companion in a browser tab; FireCraft does not depend on the sculpt core, exchange files directly, or store 3D meshes in its document. The public GitHub Pages artifact is reachable at `https://aliasfoxkde.github.io/sculptgl/`. Thirteen automated app tests pass, including buffered paint commit/miss behavior, depth ordering, and a pinch/orbit view-change test. A Playwright Chromium smoke pass covers the default mesh at desktop and 390×844 viewport sizes, browser OBJ import, paint stroke, and Undo. Physical touch hardware, pressure, accessibility, performance budgets, and full format acceptance remain open.
+The FireCraft change is a disabled-by-default launcher. It opens the companion in a browser tab; FireCraft does not depend on the sculpt core, exchange files directly, or store 3D meshes in its document. The public GitHub Pages artifact is reachable at `https://aliasfoxkde.github.io/sculptgl/`. Eighteen automated app tests pass, including buffered paint commit/miss/cancel behavior, malformed short inputs across all advertised formats, app-level oversized input rejection, depth ordering, and pinch/orbit view updates. A Playwright Chromium smoke pass covers the default mesh at desktop and 390×844 viewport sizes, browser OBJ import, paint stroke, and Undo. Physical touch hardware, pressure, accessibility, performance budgets, fuzzing, and independent format acceptance remain open.
 
 ## Gap register
 
@@ -20,7 +20,10 @@ The FireCraft change is a disabled-by-default launcher. It opens the companion i
 | P1 | Renderer is a CPU software rasterizer | It now uses per-pixel depth for occlusion and bounds work to the viewport. The browser still needs mesh-corpus visual checks and frame-time budgets; large meshes may need a GPU path. | Depth-order unit test plus front/back/concave fixture screenshots and frame-time measurements at mesh-size tiers. |
 | P1 | Mobile input and file workflow are incomplete | A browser `.oxb`/OBJ/STL/PLY picker is available alongside drag/drop. Pinch zoom and two-finger orbit are implemented; physical touch hardware, pressure, and touch-cancel behavior remain unverified. | Build-matched touch-device interaction matrix, pointer-cancel recovery, and mobile screenshots. |
 | Resolved | Undo memory was unbounded | Undo and redo histories now cap at 32 entries and 32 MiB per history. | `undo_history_evicts_old_snapshots_by_count_and_bytes` and `mesh_undo_and_redo_restore_the_edited_state` pass. |
-| P1 | Input limits need app-level contracts and tests | The pinned OxyBrush web engine enforces 32 MiB file, 96 MiB decoded-data, 250,000 triangle, and 300,000 point limits for `.oxb`/OBJ. The app does not surface these limits consistently, validate its export-size behavior, or test every path. | Assert and surface the upstream caps, bound generated exports/history, and test malformed and boundary-size inputs. |
+| Resolved | App input-size cap was inconsistent across formats | `import_drop` rejects all inputs over 32 MiB before taking an undo snapshot or invoking a codec. | `oversized_imports_are_rejected_before_changing_any_state` covers `.oxb`, OBJ, STL, and PLY. |
+| Resolved | Interrupted sculpt and paint gestures lacked rollback | Pointer loss and touch cancellation now discard in-flight edits and do not add undo entries. | `cancelled_gesture_restores_sculpt_and_does_not_add_undo`, `cancelled_paint_discards_the_uncommitted_working_project`, and event classification tests pass. |
+| P1 | Malformed-input checks are not a security fuzz campaign | All four import paths now have a deterministic short-input smoke corpus. This is regression coverage, not a substitute for fuzzing or valid boundary fixtures. | Run parser fuzzing with resource bounds and add valid files around the 32 MiB and decoded mesh limits; verify no panic, partial state, or unbounded allocation. |
+| P1 | Export-size behavior lacks explicit limits and receipts | Imports have a consistent 32 MiB app cap and project/history are bounded, but generated OBJ/PLY/STL downloads lack independent parser receipts and a documented output budget. | Measure worst-case outputs under mesh caps; enforce a documented export budget or prove bounded output, then reopen exports in independent readers. |
 | P2 | Native app is not a complete native workflow | Native builds compile, but open/export currently report that downloads are browser-only; there is no native file dialog or save path. | Either label the binary WASM-only or add native file open/save and verify platform behavior. |
 | P2 | PWA polish is absent | The page has viewport metadata and full-window canvas, but no install manifest, icons, offline cache, or explicit recovery/update UX. | Decide whether installability/offline support is required; if yes, add manifest/service worker and test update behavior. |
 | P2 | Accessibility and onboarding are unverified | Controls have no help/shortcut guide, and keyboard, screen-reader, contrast, focus, and reduced-motion behavior have no acceptance evidence. | Accessibility review plus keyboard and screen-reader interaction passes. |
@@ -46,21 +49,21 @@ This inventory is from the pinned source revision and its README, not a claim ab
 
 The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app must make those limits visible and verify them. The format list above is a roadmap inventory only. Each future format must pass independent fixture and round-trip checks before the UI advertises it.
 
-### Phase 0 — unblock a reviewable browser baseline
+### Phase 0 — keep the evidence ledger current
 
-1. Rebuild and deploy the current source to the configured public Pages host.
-2. Run the deployed app in desktop Chromium and a 390×844 viewport. Capture startup, default sphere, and picker import. Physical touch workflows remain open.
-3. Confirm the `.oxb`/OBJ/PLY sample files open and exported artifacts reopen in OxyBrush. Record exact app, browser, OxyBrush, and fixture revisions.
+1. Keep exact source, Pages artifact, toolchain, browser, and test revisions current in this audit and the smoke report.
+2. Refresh screenshots and browser receipts after changes to rendering, input, or layout.
+3. Keep physical-device, independent-reader, and remote-CI evidence separate from local unit and Chromium evidence.
 
-**Gate:** the public preview is reachable and the small advertised workflow works in desktop Chromium. Touch hardware remains open.
+**Gate:** every recorded claim points to the exact tested build and evidence artifact.
 
 ### Phase 1 — define ownership and harden the core
 
 1. Brush configuration disconnect fixed and covered by a passing regression test.
 2. Decide whether SimpleSculpt3D remains a standalone companion with manual files or becomes native FireCraft content. Do not add a second document/undo authority.
 3. If standalone, revise crate metadata to describe that scope and keep FireCraft integration as a safe launcher. If native, first specify the FireCraft document/session/undo boundary and a versioned mesh payload; then decide how the core crate is shared across repositories.
-4. Thirteen tests cover brush configuration, project open/save, paint color export/buffering, OBJ, STL/PLY round trip, invalid/oversized inputs, undo/redo history caps, rasterizer depth ordering, and touch gesture camera updates.
-5. Remaining unit coverage: projection, interrupted-stroke cancellation, malformed input matrix, and boundary limits.
+4. Eighteen tests cover brush configuration, project open/save, paint color export/buffering/cancellation, OBJ, STL/PLY round trip, invalid/oversized inputs, undo/redo history caps, rasterizer depth ordering, and touch gesture camera updates.
+5. Remaining deterministic coverage: projection properties, larger valid mesh limits, export-size budgets, pointer loss through real egui frames, and deeper parser corpus coverage.
 
 **Gate:** deterministic state and undo tests pass, and a malformed/oversized input cannot leave a partial document or unbounded history.
 
@@ -69,7 +72,7 @@ The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app mu
 1. Browser file picker/open now supports `.oxb`, `.obj`, `.stl`, and `.ply`; add clear new/reset actions and preserve drag/drop as an additional desktop path.
 2. Pinch zoom and two-finger orbit are implemented. Verify both on touch devices and add pressure-aware input where supported.
 3. Improve the paint algorithm beyond projected vertex dots; stroke working data now avoids re-decoding and reopening the complete project for each pointer event.
-4. Add selection, safe framing, brush cursor feedback, cancel behavior, and clear dirty/save status.
+4. Add selection, safe framing, and clear dirty/save status. Gesture cancellation now has deterministic rollback tests.
 
 **Gate:** touch and mouse tasks have matching success criteria, paint is smooth on the supported topology range, and interrupted gestures leave undo consistent.
 
@@ -83,10 +86,11 @@ The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app mu
 
 ### Phase 4 — implement an honest OxyBrush compatibility matrix
 
-1. Confirm the pinned-source inventory above against the supplied `OxyBrush-6.0.0-web-wasm.zip`; decide whether to reuse the package or continue compiling upstream Rust crates.
-2. Implement STL, glTF/GLB, FBX, and ZBrush import; then PLY/STL/glTF/GLB/3MF export, including standard/quantized/meshopt glTF and 3MF millimetre units.
-3. Preserve color, names, pieces, transforms, and supported mesh attributes with clear losses documented per format.
-4. Test import/export using OxyBrush-generated fixtures and independent parsers; include colored mesh cases, compression-option checks, and unit-scale checks.
+1. First validate the four advertised formats (`.oxb`, OBJ, STL, PLY) with OxyBrush-generated fixtures and independent readers.
+2. Confirm the pinned-source inventory above against the supplied `OxyBrush-6.0.0-web-wasm.zip`; decide whether to reuse the package or continue compiling upstream Rust crates.
+3. Prioritize additional formats and options by user need: glTF/GLB, FBX, ZBrush, and 3MF remain unsupported.
+4. Preserve color, names, pieces, transforms, and supported mesh attributes with clear losses documented per format.
+5. Test each added import/export using generated fixtures and independent parsers; include color, compression, and unit-scale checks.
 
 **Gate:** every advertised format/option has an independent round-trip or conformance receipt. Do not promote a format based on compilation alone.
 
@@ -101,14 +105,14 @@ The `.oxb`/OBJ inputs currently reach OxyBrush web-engine limits, but the app mu
 
 ## Immediate next action
 
-Complete physical touch-device gesture checks, then continue with Phase 2 paint-stroke quality and Phase 3 performance measurement. Keep the stated OxyBrush support matrix and FireCraft companion boundary until their gates pass.
+Complete independent-reader checks for the four current formats and benchmark the renderer/paint path on representative meshes. Physical touch, accessibility, fuzzing, remote CI, and wider format support remain explicit follow-up gates.
 
 ## Current evidence and exact heads
 
-- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `80e241ae13ffb1d45f02bb774c73946411c4c013`.
+- SculptGL source: update this receipt to the commit that contains the current hardening and ledger refresh.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
 - Pages artifact: `gh-pages` at `dd22fbce2199955ad6d637f2f131c71cf807f86e`; GitHub Pages reported `built` and the URL returned HTTP 200.
-- SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 13 passed.
+- SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 18 passed after the input and cancellation hardening pass.
 - Browser build: `trunk build --release --dist ../public --public-url /sculptgl/`, passed; the target is `wasm32-unknown-unknown`.
 - FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
 - Chromium browser screenshots plus OBJ, paint, and Undo smoke details: [browser evidence](evidence/SIMPLE-SCULPT3D-BROWSER-SMOKE-2026-12-28.md). The latest artifact imported the OBJ and updated status without another UI interaction.

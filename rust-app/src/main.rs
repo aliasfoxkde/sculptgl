@@ -10,6 +10,7 @@ use wasm_bindgen::JsCast as _;
 
 const MAX_HISTORY_ENTRIES: usize = 32;
 const MAX_HISTORY_BYTES: usize = 32 << 20;
+const MAX_IMPORT_BYTES: usize = 32 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
@@ -144,6 +145,10 @@ impl SculptApp {
     }
 
     fn import_drop(&mut self, name: String, bytes: &[u8]) {
+        if bytes.len() > MAX_IMPORT_BYTES {
+            self.status = "Mesh file is larger than the 32 MiB POC limit.".to_string();
+            return;
+        }
         let extension = name
             .rsplit('.')
             .next()
@@ -324,6 +329,13 @@ impl eframe::App for SculptApp {
 
 impl SculptApp {
     fn handle_viewport_input(&mut self, rect: Rect, response: &egui::Response) {
+        let cancelled = response
+            .ctx
+            .input(|input| gesture_was_cancelled(&input.raw.events));
+        if cancelled && self.pending_before.is_some() {
+            self.cancel_pending_edit();
+            return;
+        }
         let multi_touch = response.ctx.input(|input| input.multi_touch());
         if let Some(gesture) = multi_touch {
             if apply_multitouch(
@@ -442,6 +454,45 @@ impl SculptApp {
             self.session.zoom(-scroll * 0.001);
         }
     }
+
+    fn cancel_pending_edit(&mut self) {
+        if self.pending_before.take().is_none() {
+            return;
+        }
+        self.session.cancel_stroke();
+        self.session.cancel_paint();
+        self.last_orbit_delta = Vec2::ZERO;
+        self.sync_brush();
+        self.status = "Gesture cancelled; mesh restored".to_string();
+    }
+}
+
+fn gesture_was_cancelled(events: &[egui::Event]) -> bool {
+    if events.iter().any(|event| {
+        matches!(
+            event,
+            egui::Event::Touch {
+                phase: egui::TouchPhase::Cancel,
+                ..
+            }
+        )
+    }) {
+        return true;
+    }
+    let pointer_released = events.iter().any(|event| {
+        matches!(
+            event,
+            egui::Event::PointerButton {
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                ..
+            }
+        )
+    });
+    !pointer_released
+        && events
+            .iter()
+            .any(|event| matches!(event, egui::Event::PointerGone))
 }
 
 fn apply_multitouch(
@@ -734,6 +785,16 @@ fn main() {
                 let name = file.name();
                 let pending = Rc::clone(&change_pending);
                 let repaint_context = Rc::clone(&change_repaint_context);
+                if file.size() > MAX_IMPORT_BYTES as f64 {
+                    pending.borrow_mut().push((
+                        name,
+                        Err("Mesh file is larger than the 32 MiB POC limit.".to_string()),
+                    ));
+                    if let Some(context) = repaint_context.borrow().as_ref() {
+                        context.request_repaint();
+                    }
+                    return;
+                }
                 wasm_bindgen_futures::spawn_local(async move {
                     let result = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
                         .await
@@ -886,6 +947,92 @@ mod tests {
                 .expect("paint miss is a valid input")
         );
         assert!(!session.has_pending_paint());
+    }
+
+    #[test]
+    fn cancelled_paint_discards_the_uncommitted_working_project() {
+        let mut session = SculptSession::new();
+        let before = session.save_project();
+        assert!(
+            session
+                .paint_projected([300.0, 300.0], [600.0, 600.0], 100.0, [1.0, 0.0, 0.0], 1.0)
+                .expect("paint sample succeeds")
+        );
+        assert!(session.has_pending_paint());
+
+        session.cancel_paint();
+
+        assert!(!session.has_pending_paint());
+        assert_eq!(session.save_project(), before);
+    }
+
+    #[test]
+    fn cancelled_gesture_restores_sculpt_and_does_not_add_undo() {
+        let mut app = SculptApp::default();
+        let before = app.session.save_project();
+        assert!(app.session.start_stroke(-0.1, 0.0, 1.0, 1.0, false));
+        assert!(app.session.move_stroke(0.1, 0.1, 1.0, 1.0));
+        app.pending_before = Some(before.clone());
+
+        app.cancel_pending_edit();
+
+        assert_eq!(app.session.save_project(), before);
+        assert!(app.undo.is_empty());
+        assert!(app.pending_before.is_none());
+    }
+
+    #[test]
+    fn pointer_and_touch_cancellation_are_distinguished_from_release() {
+        let gone = [egui::Event::PointerGone];
+        let released = [
+            egui::Event::PointerButton {
+                pos: Pos2::ZERO,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::default(),
+            },
+            egui::Event::PointerGone,
+        ];
+        let touch_cancel = [egui::Event::Touch {
+            device_id: egui::TouchDeviceId(0),
+            id: egui::TouchId(1),
+            phase: egui::TouchPhase::Cancel,
+            pos: Pos2::ZERO,
+            force: None,
+        }];
+
+        assert!(gesture_was_cancelled(&gone));
+        assert!(!gesture_was_cancelled(&released));
+        assert!(gesture_was_cancelled(&touch_cancel));
+    }
+
+    #[test]
+    fn oversized_imports_are_rejected_before_changing_any_state() {
+        let mut app = SculptApp::default();
+        let before = app.session.save_project();
+        let oversized = vec![0; MAX_IMPORT_BYTES + 1];
+
+        for name in ["mesh.oxb", "mesh.obj", "mesh.stl", "mesh.ply"] {
+            app.import_drop(name.to_string(), &oversized);
+            assert_eq!(app.session.save_project(), before);
+            assert!(app.undo.is_empty());
+            assert!(app.status.contains("32 MiB"));
+        }
+    }
+
+    #[test]
+    fn malformed_supported_imports_leave_the_document_unchanged() {
+        let mut app = SculptApp::default();
+        let before = app.session.save_project();
+
+        for extension in ["oxb", "obj", "stl", "ply"] {
+            for size in 0..=128 {
+                let malformed = vec![size as u8; size];
+                app.import_drop(format!("malformed.{extension}"), &malformed);
+                assert_eq!(app.session.save_project(), before);
+                assert!(app.undo.is_empty());
+            }
+        }
     }
 
     #[test]

@@ -378,6 +378,11 @@ impl SculptSession {
         self.paint_working.is_some()
     }
 
+    pub fn cancel_paint(&mut self) {
+        self.paint_working = None;
+        self.paint_normals = None;
+    }
+
     fn reopen_project_preserving_view(&mut self) -> Result<(), String> {
         self.engine.open_project(self.project.clone())?;
         self.engine.orbit(self.orbit.yaw, self.orbit.pitch);
