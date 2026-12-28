@@ -4,7 +4,7 @@
 
 - Public preview: <https://aliasfoxkde.github.io/sculptgl/>
 - GitHub Pages source commit: `dd22fbce2199955ad6d637f2f131c71cf807f86e`
-- Source branch commit: `d4122510c10609c8cd799a411aded9c014ea314c`
+- Source branch commit: `80e241ae13ffb1d45f02bb774c73946411c4c013`
 - Renderer and import behavior were built with Trunk 0.22.2, Rust 1.99.1, and the pinned OxyBrush source revision `a361351c9cedbfcfe9e72c628f912004ac772717`.
 - Chromium console: no errors; one Chromium notice says SRI is ignored for a preload resource.
 

@@ -4,7 +4,7 @@
 
 This is a tested proof of concept, not a finished SculptGL rewrite or a FireCraft mesh editor. The standalone Rust app uses OxyBrush Rust crates pinned to `a361351c9cedbfcfe9e72c628f912004ac772717`. The UI offers one starter sphere, Draw/Clay/Inflate/Smooth sculpting, vertex color paint, orbit, zoom, bounded undo/redo snapshots, `.oxb` open/save, OBJ and STL import/export, and colored PLY import/export. A browser file picker now complements desktop drag/drop. The CPU viewport uses a per-pixel depth buffer. Paint samples update a working project in memory and commit once when the stroke ends.
 
-The FireCraft change is a disabled-by-default launcher. It opens the companion in a browser tab; FireCraft does not depend on the sculpt core, exchange files directly, or store 3D meshes in its document. The public GitHub Pages artifact is reachable at `https://aliasfoxkde.github.io/sculptgl/`. Thirteen automated app tests pass, including buffered paint commit/miss behavior, depth ordering, and a pinch/orbit view-change test. A Playwright Chromium smoke pass covers the default mesh at desktop and 390×844 viewport sizes plus browser OBJ import. Physical touch hardware, pressure, accessibility, performance budgets, and full format acceptance remain open.
+The FireCraft change is a disabled-by-default launcher. It opens the companion in a browser tab; FireCraft does not depend on the sculpt core, exchange files directly, or store 3D meshes in its document. The public GitHub Pages artifact is reachable at `https://aliasfoxkde.github.io/sculptgl/`. Thirteen automated app tests pass, including buffered paint commit/miss behavior, depth ordering, and a pinch/orbit view-change test. A Playwright Chromium smoke pass covers the default mesh at desktop and 390×844 viewport sizes, browser OBJ import, paint stroke, and Undo. Physical touch hardware, pressure, accessibility, performance budgets, and full format acceptance remain open.
 
 ## Gap register
 
@@ -105,7 +105,7 @@ Complete physical touch-device gesture checks, then continue with Phase 2 paint-
 
 ## Current evidence and exact heads
 
-- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `d4122510c10609c8cd799a411aded9c014ea314c`.
+- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `80e241ae13ffb1d45f02bb774c73946411c4c013`.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
 - Pages artifact: `gh-pages` at `dd22fbce2199955ad6d637f2f131c71cf807f86e`; GitHub Pages reported `built` and the URL returned HTTP 200.
 - SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 13 passed.
