@@ -3,10 +3,17 @@
 ## Build
 
 - Public preview: <https://aliasfoxkde.github.io/sculptgl/>
-- GitHub Pages source commit: `dd22fbce2199955ad6d637f2f131c71cf807f86e`
-- Source branch commit: `bace4c0c347c4d72b260854dda5cb18e7c9efd67` (updated cancellation/input hardening build; original screenshots still show the unchanged mesh layout and paint/import workflow).
+- GitHub Pages source commit: `2480c7b60316ebec6bb07245126c762c7cb1eed0` (published and verified live).
+- Source code commit used for the page build: `bace4c0c347c4d72b260854dda5cb18e7c9efd67` (updated cancellation/input hardening build; original screenshots show the unchanged mesh layout and paint/import workflow). Latest source branch commit: `6417cbc706121a20c3e7a6eb17216704ab68020d` (documentation receipt).
 - Renderer and import behavior were built with Trunk 0.22.2, Rust 1.99.1, and the pinned OxyBrush source revision `a361351c9cedbfcfe9e72c628f912004ac772717`.
 - Chromium console: no errors; one Chromium notice says SRI is ignored for a preload resource.
+
+## Live deployment follow-up
+
+- GitHub Pages build API reports commit `2480c7b60316ebec6bb07245126c762c7cb1eed0` as `built`.
+- Cache-busted live page returned HTTP 200 and referenced WASM `simple-sculpt3d-3ec348bfd4c30391_bg.wasm`; that binary also returned HTTP 200.
+- Playwright loaded the deployed app at 390×844, reported title `SimpleSculpt3D`, and measured the canvas at 390×844. No console errors occurred. Chromium logged one SRI-preload notice and three WebGL driver `ReadPixels` performance warnings; these are retained here as observed output.
+- [Live deployment screenshot at 390×844](simple-sculpt3d-live-deployment-390x844.png).
 
 ## Checks
 

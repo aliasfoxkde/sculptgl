@@ -27,7 +27,7 @@ The FireCraft change is a disabled-by-default launcher. It opens the companion i
 | P2 | Native app is not a complete native workflow | Native builds compile, but open/export currently report that downloads are browser-only; there is no native file dialog or save path. | Either label the binary WASM-only or add native file open/save and verify platform behavior. |
 | P2 | PWA polish is absent | The page has viewport metadata and full-window canvas, but no install manifest, icons, offline cache, or explicit recovery/update UX. | Decide whether installability/offline support is required; if yes, add manifest/service worker and test update behavior. |
 | P2 | Accessibility and onboarding are unverified | Controls have no help/shortcut guide, and keyboard, screen-reader, contrast, focus, and reduced-motion behavior have no acceptance evidence. | Accessibility review plus keyboard and screen-reader interaction passes. |
-| P2 | Accessibility, performance, and release evidence are incomplete | Thirteen deterministic app tests and a current Pages Chromium smoke pass are recorded. GitHub Actions remains unavailable under the account billing gate. | Record touch-hardware, accessibility, performance, fixture-conformance, and remote CI receipts. |
+| P2 | Accessibility, performance, and release evidence are incomplete | Eighteen deterministic app tests, a release WASM build, and a live Pages Chromium smoke pass are recorded. The latest Pages deployment succeeded; GitHub Actions build jobs remain blocked by the repository owner's account payment/spending limit. | Record touch-hardware, accessibility, performance, fixture-conformance, independent format-reader, and remote CI receipts after billing access is restored. |
 
 ## Ordered work plan
 
@@ -111,9 +111,9 @@ Complete independent-reader checks for the four current formats and benchmark th
 
 - SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `bace4c0c347c4d72b260854dda5cb18e7c9efd67`.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
-- Pages artifact: `gh-pages` at `dd22fbce2199955ad6d637f2f131c71cf807f86e`; GitHub Pages reported `built` and the URL returned HTTP 200.
+- Pages artifact: `gh-pages` at `2480c7b60316ebec6bb07245126c762c7cb1eed0`; GitHub Pages run [52223242999](https://github.com/aliasfoxkde/sculptgl/actions/runs/52223242999) reported success, and a cache-busted live browser check returned the new artifact at HTTP 200.
 - SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 18 passed after the input and cancellation hardening pass.
 - Browser build: `HOST_BUILD_LEASE_ACTIVE=1 RUSTUP_TOOLCHAIN=1.99.1 trunk build --release --dist ../public --public-url /sculptgl/`, passed at source `bace4c0c347c4d72b260854dda5cb18e7c9efd67`; the target is `wasm32-unknown-unknown`.
 - FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
 - Chromium browser screenshots plus OBJ, paint, and Undo smoke details: [browser evidence](evidence/SIMPLE-SCULPT3D-BROWSER-SMOKE-2026-12-28.md). The latest artifact imported the OBJ and updated status without another UI interaction.
-- Remote GitHub Actions CI was not available under the account billing/spending gate. The exact local build and test receipts above are the current evidence.
+- GitHub Actions checks at initial source commits `27527b8db6bf119f357663d23bfa75ad1bd5c2d7` and `51c8defff7c518f1e56bcd05bd5bae29b656760b` could not start. GitHub's check annotation says recent account payments failed or the spending limit needs to be increased. No successful remote CI receipt exists for the exact current source head. The exact local build and test receipts above are the current evidence.
