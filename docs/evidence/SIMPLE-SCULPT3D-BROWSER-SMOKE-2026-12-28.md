@@ -13,7 +13,7 @@
 - Default starter mesh rendered at 1440×900 and 390×844.
 - At 390×844, the top file and history actions, canvas, and bottom tool controls remained visible.
 - Opened the in-browser file chooser and selected `simple-sculpt3d-browser-test.obj`, containing one triangle. The starter sphere was replaced; the status showed the opened filename and one triangle.
-- Pinch/orbit state change and viewport z-buffer unit tests pass; the full 11-test app suite passed on the same source tree.
+- Pinch/orbit state change, buffered paint commit/miss, and viewport z-buffer unit tests pass; the full 13-test app suite passed on the same source tree.
 - Selecting the OBJ in Chromium updated the viewport and status within 1.2 seconds without requiring another user action.
 - At 390×844, used Paint and dragged over the starter sphere. A red stroke appeared and the status reported “Mesh edit recorded.” Undo restored the original sphere and reported “Undid the last mesh edit.”
 
