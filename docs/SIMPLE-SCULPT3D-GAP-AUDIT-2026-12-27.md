@@ -105,7 +105,7 @@ Complete physical touch-device gesture checks, then continue with Phase 2 paint-
 
 ## Current evidence and exact heads
 
-- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `9ec17db928d572d79dab69b923d5005701a1d0b7`.
+- SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `d4122510c10609c8cd799a411aded9c014ea314c`.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
 - Pages artifact: `gh-pages` at `5d02651f93fe41ac6985d4bc6964e895d64eeca3`; GitHub Pages reported `built` and the URL returned HTTP 200.
 - SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 11 passed.
