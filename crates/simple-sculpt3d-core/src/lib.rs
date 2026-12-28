@@ -5,6 +5,7 @@
 //! not link this crate.
 
 use glam::{Mat4, Vec3, Vec4};
+use oxy_doc::{Piece, SceneData, format};
 use oxy_mesh::Mesh;
 use oxy_web::BrowserSculpt;
 
@@ -107,6 +108,53 @@ impl SculptSession {
         Ok(bytes)
     }
 
+    pub fn export_stl(&self) -> Result<Vec<u8>, String> {
+        let data = format::decode_with_budget(&self.project, MAX_DECODED_BYTES)
+            .map_err(|error| error.to_string())?;
+        let piece = data
+            .pieces
+            .get(self.engine.selected())
+            .ok_or_else(|| "No active mesh is available.".to_string())?;
+        let mesh = Mesh::from_data(piece.mesh.clone());
+        let mut bytes = Vec::new();
+        oxy_io::write_stl(&mesh, &mut bytes).map_err(|error| error.to_string())?;
+        Ok(bytes)
+    }
+
+    pub fn import_stl(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() > MAX_PROJECT_BYTES {
+            return Err("STL file is larger than the 32 MiB POC limit.".to_string());
+        }
+        self.import_mesh(name, oxy_io::import_stl(bytes).map_err(|error| error.to_string())?)
+    }
+
+    pub fn import_ply(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() > MAX_PROJECT_BYTES {
+            return Err("PLY file is larger than the 32 MiB POC limit.".to_string());
+        }
+        self.import_mesh(name, oxy_io::import_ply(bytes).map_err(|error| error.to_string())?)
+    }
+
+    fn import_mesh(&mut self, name: &str, mesh: Mesh) -> Result<(), String> {
+        if mesh.triangle_count() > 250_000 || mesh.vertex_count() > 300_000 {
+            return Err("Mesh exceeds the 250,000 triangle or 300,000 vertex limit.".to_string());
+        }
+        let scene = SceneData {
+            pieces: vec![Piece::new(name, mesh).to_data()],
+            ..SceneData::default()
+        };
+        let bytes = format::encode(&scene);
+        if bytes.len() > MAX_PROJECT_BYTES {
+            return Err("Imported mesh exceeds the 32 MiB project limit.".to_string());
+        }
+        self.engine.open_project(bytes.clone())?;
+        self.project = bytes;
+        self.orbit = Vec2Orbit::default();
+        self.zoom = 0.0;
+        self.configure_brush(self.brush, self.radius, self.strength, self.mirror_x);
+        Ok(())
+    }
+
     pub fn configure_brush(&mut self, brush: Brush, radius: f32, strength: f32, mirror_x: bool) {
         self.brush = brush;
         self.radius = radius.clamp(0.002, 0.45);
@@ -177,6 +225,15 @@ impl SculptSession {
             result.copy_from_slice(&values);
         }
         result
+    }
+
+    pub fn camera_position(&self) -> [f32; 3] {
+        let values = self.engine.camera_position();
+        if values.len() == 3 {
+            [values[0], values[1], values[2]]
+        } else {
+            [0.0, 0.0, 3.0]
+        }
     }
 
     pub fn paint_projected(

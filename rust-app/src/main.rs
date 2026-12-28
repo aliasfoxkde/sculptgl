@@ -8,6 +8,9 @@ use std::{cell::RefCell, rc::Rc};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast as _;
 
+const MAX_HISTORY_ENTRIES: usize = 32;
+const MAX_HISTORY_BYTES: usize = 32 << 20;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
     Sculpt,
@@ -90,6 +93,7 @@ impl SculptApp {
             "{} triangles · drag to paint",
             self.session.triangles()
         ));
+        self.sync_brush();
     }
 
     fn sync_brush(&mut self) {
@@ -98,24 +102,42 @@ impl SculptApp {
     }
 
     fn undo_once(&mut self) {
-        if let Some(bytes) = self.undo.pop() {
-            self.redo.push(self.session.save_project());
-            match self.session.open_project(&bytes) {
-                Ok(()) => self.status = "Undid the last mesh edit".to_string(),
-                Err(error) => self.status = error,
+        let Some(bytes) = self.undo.last().cloned() else {
+            return;
+        };
+        let current = self.session.save_project();
+        match self.session.open_project(&bytes) {
+            Ok(()) => {
+                self.undo.pop();
+                let saved = push_bounded_snapshot(&mut self.redo, current);
+                self.status = if saved {
+                    "Undid the last mesh edit".to_string()
+                } else {
+                    "Undid the edit; redo is unavailable for this project size.".to_string()
+                };
+                self.sync_brush();
             }
-            self.sync_brush();
+            Err(error) => self.status = error,
         }
     }
 
     fn redo_once(&mut self) {
-        if let Some(bytes) = self.redo.pop() {
-            self.undo.push(self.session.save_project());
-            match self.session.open_project(&bytes) {
-                Ok(()) => self.status = "Redid the mesh edit".to_string(),
-                Err(error) => self.status = error,
+        let Some(bytes) = self.redo.last().cloned() else {
+            return;
+        };
+        let current = self.session.save_project();
+        match self.session.open_project(&bytes) {
+            Ok(()) => {
+                self.redo.pop();
+                let saved = push_bounded_snapshot(&mut self.undo, current);
+                self.status = if saved {
+                    "Redid the mesh edit".to_string()
+                } else {
+                    "Redid the edit; undo is unavailable for this project size.".to_string()
+                };
+                self.sync_brush();
             }
-            self.sync_brush();
+            Err(error) => self.status = error,
         }
     }
 
@@ -129,17 +151,24 @@ impl SculptApp {
         let result = match extension.as_str() {
             "oxb" => self.session.open_project(bytes),
             "obj" => self.session.import_obj(&name, bytes),
+            "stl" => self.session.import_stl(&name, bytes),
+            "ply" => self.session.import_ply(&name, bytes),
             _ => {
-                self.status = "Open .oxb projects or import .obj meshes in this POC.".to_string();
+                self.status =
+                    "Open .oxb projects or import .obj, .stl, and .ply meshes.".to_string();
                 return;
             }
         };
         match result {
             Ok(()) => {
-                self.undo.push(before);
+                let saved = push_bounded_snapshot(&mut self.undo, before);
                 self.redo.clear();
                 self.sync_brush();
-                self.status = format!("Opened {name}");
+                self.status = if saved {
+                    format!("Opened {name}")
+                } else {
+                    format!("Opened {name}; previous state is too large for undo history.")
+                };
             }
             Err(error) => self.status = error,
         }
@@ -150,6 +179,7 @@ impl SculptApp {
             "oxb" => Ok(self.session.save_project()),
             "obj" => self.session.export_obj(),
             "ply" => self.session.export_ply(),
+            "stl" => self.session.export_stl(),
             _ => Err("Unsupported export format.".to_string()),
         };
         match result {
@@ -207,6 +237,13 @@ impl eframe::App for SculptApp {
                     ui.heading("SimpleSculpt3D");
                     ui.label("SculptGL · Rust proof of concept");
                     ui.separator();
+                    if ui.button("Open mesh").clicked() {
+                        match open_file_picker() {
+                            Ok(()) => self.status = "Choose .oxb, .obj, .stl, or .ply".to_string(),
+                            Err(error) => self.status = error,
+                        }
+                    }
+                    ui.separator();
                     if ui.button("Undo").clicked() {
                         self.undo_once();
                     }
@@ -222,6 +259,9 @@ impl eframe::App for SculptApp {
                     }
                     if ui.button("Export PLY").clicked() {
                         self.download("ply");
+                    }
+                    if ui.button("Export STL").clicked() {
+                        self.download("stl");
                     }
                 });
             });
@@ -352,9 +392,13 @@ impl SculptApp {
                 self.session.end_stroke();
             }
             if let Some(before) = self.pending_before.take() {
-                self.undo.push(before);
+                let saved = push_bounded_snapshot(&mut self.undo, before);
                 self.redo.clear();
-                self.status = "Mesh edit recorded".to_string();
+                self.status = if saved {
+                    "Mesh edit recorded".to_string()
+                } else {
+                    "Mesh edit completed; this project is too large for undo history.".to_string()
+                };
             }
             self.last_orbit_delta = Vec2::ZERO;
         }
@@ -363,6 +407,35 @@ impl SculptApp {
             self.session.zoom(-scroll * 0.001);
         }
     }
+}
+
+fn push_bounded_snapshot(stack: &mut Vec<Vec<u8>>, snapshot: Vec<u8>) -> bool {
+    push_snapshot_with_limits(stack, snapshot, MAX_HISTORY_ENTRIES, MAX_HISTORY_BYTES)
+}
+
+fn push_snapshot_with_limits(
+    stack: &mut Vec<Vec<u8>>,
+    snapshot: Vec<u8>,
+    max_entries: usize,
+    max_bytes: usize,
+) -> bool {
+    if snapshot.len() > max_bytes || max_entries == 0 {
+        return false;
+    }
+    stack.push(snapshot);
+    while stack.len() > max_entries
+        || stack
+            .iter()
+            .map(Vec::len)
+            .fold(0usize, usize::saturating_add)
+            > max_bytes
+    {
+        if stack.is_empty() {
+            break;
+        }
+        stack.remove(0);
+    }
+    true
 }
 
 fn ndc_x(rect: Rect, pointer: Pos2) -> f32 {
@@ -375,6 +448,7 @@ fn ndc_y(rect: Rect, pointer: Pos2) -> f32 {
 
 fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
     let matrix = session.view_projection(rect.width() / rect.height().max(1.0));
+    let camera = Vec3::from_array(session.camera_position());
     let vertices = session.vertices();
     let indices = session.indices();
     let mut triangles = Vec::with_capacity(indices.len() / 3);
@@ -383,6 +457,8 @@ fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
         let mut z = 0.0;
         let mut light = 0.0;
         let mut color = Vec3::ZERO;
+        let mut normal_sum = Vec3::ZERO;
+        let mut center = Vec3::ZERO;
         for index in tri {
             let base = *index as usize * 10;
             if base + 9 >= vertices.len() {
@@ -402,10 +478,15 @@ fn paint_mesh(ui: &egui::Ui, rect: Rect, session: &SculptSession) {
             ));
             z += ndc[2];
             let normal = Vec3::new(vertices[base + 3], vertices[base + 4], vertices[base + 5]);
+            normal_sum += normal;
+            center += Vec3::new(vertices[base], vertices[base + 1], vertices[base + 2]);
             light += normal.dot(Vec3::new(-0.25, 0.45, 1.0).normalize()).max(0.0);
             color += Vec3::new(vertices[base + 6], vertices[base + 7], vertices[base + 8]);
         }
         if points.len() == 3 {
+            if normal_sum.normalize_or_zero().dot(camera - center / 3.0) <= 0.0 {
+                continue;
+            }
             let base = color / 3.0;
             let shade = 0.35 + (light / 3.0) * 0.65;
             let fill = Color32::from_rgb(
@@ -451,6 +532,26 @@ fn download_bytes(name: &str, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_arch = "wasm32")]
+fn open_file_picker() -> Result<(), String> {
+    let document = web_sys::window()
+        .and_then(|window| window.document())
+        .ok_or_else(|| "Browser document is unavailable.".to_string())?;
+    let input = document
+        .get_element_by_id("simple-sculpt3d-file-picker")
+        .ok_or_else(|| "File picker is unavailable.".to_string())?
+        .dyn_into::<web_sys::HtmlInputElement>()
+        .map_err(|_| "File picker is unavailable.".to_string())?;
+    input.set_value("");
+    input.click();
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn open_file_picker() -> Result<(), String> {
+    Err("Open is available in the browser build.".to_string())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn download_bytes(_name: &str, _bytes: &[u8]) -> Result<(), String> {
     Err("File downloads are available in the browser build.".to_string())
@@ -471,12 +572,48 @@ fn main() {
         let Ok(canvas) = element.dyn_into::<web_sys::HtmlCanvasElement>() else {
             return;
         };
+        let Some(input) = document.get_element_by_id("simple-sculpt3d-file-picker") else {
+            return;
+        };
+        let Ok(input) = input.dyn_into::<web_sys::HtmlInputElement>() else {
+            return;
+        };
+        let pending_files = Rc::new(RefCell::new(Vec::new()));
+        let change_pending = Rc::clone(&pending_files);
+        let change = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::Event)>::new(
+            move |event: web_sys::Event| {
+                let Some(input) = event
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok())
+                else {
+                    return;
+                };
+                let Some(file) = input.files().and_then(|files| files.get(0)) else {
+                    return;
+                };
+                let name = file.name();
+                let pending = Rc::clone(&change_pending);
+                wasm_bindgen_futures::spawn_local(async move {
+                    let result = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
+                        .await
+                        .map(|buffer| js_sys::Uint8Array::new(&buffer).to_vec())
+                        .map_err(|_| "Could not read the selected file.".to_string());
+                    pending.borrow_mut().push((name, result));
+                });
+            },
+        );
+        let _ = input.add_event_listener_with_callback("change", change.as_ref().unchecked_ref());
+        change.forget();
         let runner = eframe::WebRunner::new();
         if runner
             .start(
                 canvas,
                 eframe::WebOptions::default(),
-                Box::new(|_| Ok(Box::new(SculptApp::default()))),
+                Box::new(move |_| {
+                    let mut app = SculptApp::default();
+                    app.pending_files = Rc::clone(&pending_files);
+                    Ok(Box::new(app))
+                }),
             )
             .await
             .is_err()
@@ -498,4 +635,181 @@ fn main() {
         options,
         Box::new(|_| Ok(Box::new(SculptApp::default()))),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oxybrush_project_round_trip_preserves_mesh_vertices() {
+        let mut session = SculptSession::new();
+        let vertices = session.vertices();
+        let bytes = session.save_project();
+        let mut reopened = SculptSession::new();
+
+        assert!(reopened.open_project(&bytes).is_ok());
+        assert_eq!(reopened.vertices(), vertices);
+    }
+
+    #[test]
+    fn invalid_project_keeps_the_current_mesh() {
+        let mut session = SculptSession::new();
+        let vertices = session.vertices();
+
+        assert!(session.open_project(b"not an OxyBrush project").is_err());
+        assert_eq!(session.vertices(), vertices);
+    }
+
+    #[test]
+    fn oversized_project_and_obj_inputs_are_rejected_without_replacing_mesh() {
+        let mut session = SculptSession::new();
+        let vertices = session.vertices();
+        let oversized = vec![0; (32 << 20) + 1];
+
+        assert!(session.open_project(&oversized).is_err());
+        assert!(session.import_obj("oversized.obj", &oversized).is_err());
+        assert_eq!(session.vertices(), vertices);
+    }
+
+    #[test]
+    fn obj_import_and_export_preserve_a_triangle() {
+        let mut session = SculptSession::new();
+        let obj = b"o Triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+
+        assert!(session.import_obj("triangle.obj", obj).is_ok());
+        assert_eq!(session.triangles(), 1);
+        let exported = session.export_obj();
+        assert!(exported.is_ok());
+        let exported = exported.unwrap_or_default();
+        let text = String::from_utf8_lossy(&exported);
+        assert!(text.contains("v "));
+        assert!(text.contains("f "));
+    }
+
+    #[test]
+    fn projected_paint_exports_ply_vertex_colors() {
+        let mut session = SculptSession::new();
+        let painted =
+            session.paint_projected([300.0, 300.0], [600.0, 600.0], 100.0, [1.0, 0.0, 0.0], 1.0);
+        assert!(matches!(painted, Ok(true)));
+
+        let bytes = session.export_ply();
+        assert!(bytes.is_ok());
+        let bytes = bytes.unwrap_or_default();
+        let header_end = bytes
+            .windows(11)
+            .position(|window| window == b"end_header\n");
+        assert!(header_end.is_some());
+        let Some(header_end) = header_end else { return };
+        let header = String::from_utf8_lossy(&bytes[..header_end + 11]);
+        assert!(header.contains("property uchar red"));
+        assert!(header.contains("property uchar green"));
+        assert!(header.contains("property uchar blue"));
+    }
+
+    #[test]
+    fn stl_and_ply_import_export_round_trip_triangle_meshes() {
+        let mut session = SculptSession::new();
+        session
+            .import_obj(
+                "triangle.obj",
+                b"o Triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+            )
+            .expect("triangle imports");
+        let stl = session.export_stl().expect("STL exports");
+        let ply = session.export_ply().expect("PLY exports");
+
+        let mut from_stl = SculptSession::new();
+        from_stl
+            .import_stl("triangle.stl", &stl)
+            .expect("STL imports");
+        let mut from_ply = SculptSession::new();
+        from_ply
+            .import_ply("triangle.ply", &ply)
+            .expect("PLY imports");
+
+        assert_eq!(from_stl.triangles(), 1);
+        assert_eq!(from_ply.triangles(), 1);
+    }
+
+    #[test]
+    fn brush_control_state_is_applied_before_the_next_sculpt_stroke() {
+        let configurations = [
+            (Brush::Smooth, 0.14, 0.72, false),
+            (Brush::Inflate, 0.03, 0.9, true),
+            (Brush::Clay, 0.15, 0.23, false),
+        ];
+
+        for (brush, radius, strength, mirror_x) in configurations {
+            let mut app = SculptApp {
+                brush,
+                brush_radius: radius,
+                strength,
+                mirror_x,
+                ..SculptApp::default()
+            };
+            let context = egui::Context::default();
+            let mut output = context.run_ui(egui::RawInput::default(), |ui| app.show_tools(ui));
+            output.textures_delta.clear();
+
+            let mut expected = SculptSession::new();
+            expected.configure_brush(brush, radius, strength, mirror_x);
+            apply_sample_stroke(&mut app.session);
+            apply_sample_stroke(&mut expected);
+
+            assert_eq!(
+                mesh_signature(&app.session.vertices()),
+                mesh_signature(&expected.vertices()),
+                "brush settings did not reach the sculpt engine"
+            );
+        }
+    }
+
+    #[test]
+    fn undo_history_evicts_old_snapshots_by_count_and_bytes() {
+        let mut stack = Vec::new();
+        assert!(push_snapshot_with_limits(&mut stack, vec![1; 3], 2, 7));
+        assert!(push_snapshot_with_limits(&mut stack, vec![2; 3], 2, 7));
+        assert!(push_snapshot_with_limits(&mut stack, vec![3; 3], 2, 7));
+
+        assert_eq!(stack, vec![vec![2; 3], vec![3; 3]]);
+        assert!(push_snapshot_with_limits(&mut stack, vec![4; 4], 2, 7));
+        assert_eq!(stack, vec![vec![3; 3], vec![4; 4]]);
+        assert!(!push_snapshot_with_limits(&mut stack, vec![5; 8], 2, 7));
+        assert_eq!(stack, vec![vec![3; 3], vec![4; 4]]);
+    }
+
+    #[test]
+    fn mesh_undo_and_redo_restore_the_edited_state() {
+        let mut app = SculptApp::default();
+        let before = app.session.save_project();
+        let before_expected = before.clone();
+        apply_sample_stroke(&mut app.session);
+        let after = app.session.save_project();
+        assert_ne!(after, before_expected);
+        assert!(push_bounded_snapshot(&mut app.undo, before));
+
+        app.undo_once();
+        assert_eq!(app.session.save_project(), before_expected);
+        app.redo_once();
+        assert_eq!(app.session.save_project(), after);
+    }
+
+    fn apply_sample_stroke(session: &mut SculptSession) {
+        assert!(session.start_stroke(-0.1, 0.0, 1.6, 1.0, false));
+        assert!(session.move_stroke(0.1, 0.1, 1.6, 1.0));
+        assert!(session.end_stroke());
+    }
+
+    fn mesh_signature(vertices: &[f32]) -> [f32; 4] {
+        let mut signature = [0.0; 4];
+        for vertex in vertices.chunks_exact(10) {
+            signature[0] += vertex[0];
+            signature[1] += vertex[1];
+            signature[2] += vertex[2];
+            signature[3] += vertex[0] * vertex[0] + vertex[1] * vertex[1] + vertex[2] * vertex[2];
+        }
+        signature
+    }
 }

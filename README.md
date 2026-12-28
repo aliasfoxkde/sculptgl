@@ -2,16 +2,16 @@
 
 SimpleSculpt3D is the Rust and WebAssembly successor experiment for SculptGL. It keeps the first sculpting workflow small: shape a starter sphere, paint vertex colors, and share the mesh with OxyBrush.
 
-**Browser preview:** GitHub Pages is not enabled yet. This private repository is on a plan that does not support Pages for private repositories.
+**Browser preview:** [SimpleSculpt3D on GitHub Pages](https://aliasfoxkde.github.io/sculptgl/)
 
 ## Use it
 
 - Drag on the mesh in **Sculpt** mode to shape it. Pick Draw, Clay, Inflate, or Smooth and tune size and strength.
 - Choose **Paint** and drag to paint vertex color. Choose **Orbit / move view** and drag to turn the view. Scroll to zoom.
-- Drop an OxyBrush `.oxb` project or OBJ mesh onto the viewport.
-- Save the native OxyBrush `.oxb` project, export OBJ, or export colored PLY for OxyBrush and other mesh tools.
+- Open or drop an OxyBrush `.oxb` project, OBJ mesh, STL mesh, or PLY mesh.
+- Save the native OxyBrush `.oxb` project, or export OBJ, colored PLY, or STL.
 
-The browser build runs locally and does not upload meshes. The editor is a proof of concept: it currently focuses on a single active piece and a short tool list. It does not claim parity with the full SculptGL feature set, FireCraft's 2D feature set, or every OxyBrush import/export option. STL, glTF/GLB, and 3MF interchange are follow-up work; OxyBrush project files remain the recommended round-trip format for this slice.
+The browser build runs locally and does not upload meshes. The editor is a proof of concept: it currently focuses on a single active piece and a short tool list. It does not claim parity with the full SculptGL feature set, FireCraft's 2D feature set, or every OxyBrush import/export option. glTF/GLB, FBX, ZBrush, and 3MF interchange are follow-up work; OxyBrush project files remain the recommended round-trip format for this slice.
 
 ## FireCraft extension
 
