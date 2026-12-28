@@ -35,6 +35,8 @@ impl Brush {
 pub struct SculptSession {
     engine: BrowserSculpt,
     project: Vec<u8>,
+    paint_working: Option<SceneData>,
+    paint_normals: Option<Vec<Vec3>>,
     brush: Brush,
     radius: f32,
     strength: f32,
@@ -56,6 +58,8 @@ impl SculptSession {
         Self {
             engine,
             project,
+            paint_working: None,
+            paint_normals: None,
             brush: Brush::Draw,
             radius: 0.075,
             strength: 0.4,
@@ -71,6 +75,8 @@ impl SculptSession {
         }
         self.engine.open_project(bytes.to_vec())?;
         self.project = bytes.to_vec();
+        self.paint_working = None;
+        self.paint_normals = None;
         self.orbit = Vec2Orbit::default();
         self.zoom = 0.0;
         self.configure_brush(self.brush, self.radius, self.strength, self.mirror_x);
@@ -80,6 +86,8 @@ impl SculptSession {
     pub fn import_obj(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         self.engine.import_obj(name, bytes)?;
         self.project = self.engine.save_project();
+        self.paint_working = None;
+        self.paint_normals = None;
         self.orbit = Vec2Orbit::default();
         self.zoom = 0.0;
         self.configure_brush(self.brush, self.radius, self.strength, self.mirror_x);
@@ -87,17 +95,26 @@ impl SculptSession {
     }
 
     pub fn save_project(&mut self) -> Vec<u8> {
+        if self.commit_paint().is_err() {
+            if let Some(project) = &self.paint_working {
+                return format::encode(project);
+            }
+        }
         self.project = self.engine.save_project();
         self.project.clone()
     }
 
     pub fn export_obj(&mut self) -> Result<Vec<u8>, String> {
+        self.commit_paint()?;
         self.engine.export_obj()
     }
 
     pub fn export_ply(&self) -> Result<Vec<u8>, String> {
-        let data = oxy_doc::format::decode_with_budget(&self.project, MAX_DECODED_BYTES)
-            .map_err(|error| error.to_string())?;
+        let data = match &self.paint_working {
+            Some(project) => project.clone(),
+            None => format::decode_with_budget(&self.project, MAX_DECODED_BYTES)
+                .map_err(|error| error.to_string())?,
+        };
         let piece = data
             .pieces
             .get(self.engine.selected())
@@ -149,6 +166,8 @@ impl SculptSession {
         }
         self.engine.open_project(bytes.clone())?;
         self.project = bytes;
+        self.paint_working = None;
+        self.paint_normals = None;
         self.orbit = Vec2Orbit::default();
         self.zoom = 0.0;
         self.configure_brush(self.brush, self.radius, self.strength, self.mirror_x);
@@ -211,7 +230,23 @@ impl SculptSession {
     }
 
     pub fn vertices(&self) -> Vec<f32> {
-        self.engine.vertices(self.engine.selected())
+        let mut vertices = self.engine.vertices(self.engine.selected());
+        if let Some(piece) = self
+            .paint_working
+            .as_ref()
+            .and_then(|project| project.pieces.get(self.engine.selected()))
+        {
+            for (index, color) in piece.mesh.color.iter().enumerate() {
+                let base = index * 10;
+                if base + 8 >= vertices.len() {
+                    break;
+                }
+                vertices[base + 6] = color.x;
+                vertices[base + 7] = color.y;
+                vertices[base + 8] = color.z;
+            }
+        }
+        vertices
     }
 
     pub fn indices(&self) -> Vec<u32> {
@@ -252,54 +287,95 @@ impl SculptSession {
         {
             return Err("Paint input is outside the supported range.".to_string());
         }
-        let mut project = oxy_doc::format::decode_with_budget(&self.project, MAX_DECODED_BYTES)
-            .map_err(|error| error.to_string())?;
         let active = self.engine.selected();
-        let piece = project
-            .pieces
-            .get_mut(active)
-            .ok_or_else(|| "No active mesh is available.".to_string())?;
-        let mesh = Mesh::from_data(piece.mesh.clone());
         let matrix = Mat4::from_cols_array(&self.view_projection(viewport[0] / viewport[1]));
         let eye_data = self.engine.camera_position();
         if eye_data.len() < 3 {
             return Err("The sculpting camera is unavailable.".to_string());
         }
         let eye = Vec3::new(eye_data[0], eye_data[1], eye_data[2]);
-        let radius_sq = radius_pixels.max(1.0).powi(2);
-        let mut colors = piece.mesh.color.clone();
-        if colors.len() != piece.mesh.positions.len() {
-            colors.resize(piece.mesh.positions.len(), oxy_mesh::WHITE);
+        let had_working_paint = self.paint_working.is_some();
+        if self.paint_working.is_none() {
+            let project = format::decode_with_budget(&self.project, MAX_DECODED_BYTES)
+                .map_err(|error| error.to_string())?;
+            let piece = project
+                .pieces
+                .get(active)
+                .ok_or_else(|| "No active mesh is available.".to_string())?;
+            self.paint_normals = Some(Mesh::from_data(piece.mesh.clone()).normals);
+            self.paint_working = Some(project);
         }
-        let mut changed = false;
-        for (index, position) in piece.mesh.positions.iter().enumerate() {
-            let clip = matrix * position.extend(1.0);
-            if clip.w <= 0.0 || !clip.is_finite() {
-                continue;
+        let changed = {
+            let Some(project) = self.paint_working.as_mut() else {
+                return Err("Paint state is unavailable.".to_string());
+            };
+            let piece = project
+                .pieces
+                .get_mut(active)
+                .ok_or_else(|| "No active mesh is available.".to_string())?;
+            let radius_sq = radius_pixels.max(1.0).powi(2);
+            if piece.mesh.color.len() != piece.mesh.positions.len() {
+                piece
+                    .mesh
+                    .color
+                    .resize(piece.mesh.positions.len(), oxy_mesh::WHITE);
             }
-            let ndc = clip.truncate() / clip.w;
-            let x = (ndc.x + 1.0) * 0.5 * viewport[0];
-            let y = (1.0 - ndc.y) * 0.5 * viewport[1];
-            let distance_sq = (x - pointer[0]).powi(2) + (y - pointer[1]).powi(2);
-            if distance_sq >= radius_sq {
-                continue;
+            let normals = self.paint_normals.as_ref();
+            let mut changed = false;
+            for (index, position) in piece.mesh.positions.iter().enumerate() {
+                let clip = matrix * position.extend(1.0);
+                if clip.w <= 0.0 || !clip.is_finite() {
+                    continue;
+                }
+                let ndc = clip.truncate() / clip.w;
+                let x = (ndc.x + 1.0) * 0.5 * viewport[0];
+                let y = (1.0 - ndc.y) * 0.5 * viewport[1];
+                let distance_sq = (x - pointer[0]).powi(2) + (y - pointer[1]).powi(2);
+                if distance_sq >= radius_sq {
+                    continue;
+                }
+                let normal = normals
+                    .and_then(|values| values.get(index))
+                    .copied()
+                    .unwrap_or(Vec3::Y);
+                if normal.dot(eye - *position) <= 0.0 {
+                    continue;
+                }
+                let falloff = 1.0 - distance_sq.sqrt() / radius_pixels.max(1.0);
+                let amount = (strength.clamp(0.0, 1.0) * falloff * falloff).clamp(0.0, 1.0);
+                let target = Vec3::new(color[0], color[1], color[2]).clamp(Vec3::ZERO, Vec3::ONE);
+                piece.mesh.color[index] = piece.mesh.color[index].lerp(target, amount);
+                changed |= amount > 0.0;
             }
-            let normal = mesh.normals.get(index).copied().unwrap_or(Vec3::Y);
-            if normal.dot(eye - *position) <= 0.0 {
-                continue;
-            }
-            let falloff = 1.0 - distance_sq.sqrt() / radius_pixels.max(1.0);
-            let amount = (strength.clamp(0.0, 1.0) * falloff * falloff).clamp(0.0, 1.0);
-            let target = Vec3::new(color[0], color[1], color[2]).clamp(Vec3::ZERO, Vec3::ONE);
-            colors[index] = colors[index].lerp(target, amount);
-            changed |= amount > 0.0;
-        }
-        if changed {
-            piece.mesh.color = colors;
-            self.project = oxy_doc::format::encode(&project);
-            self.reopen_project_preserving_view()?;
+            changed
+        };
+        if !had_working_paint && !changed {
+            self.paint_working = None;
+            self.paint_normals = None;
         }
         Ok(changed)
+    }
+
+    pub fn commit_paint(&mut self) -> Result<(), String> {
+        let Some(project) = self.paint_working.as_ref() else {
+            return Ok(());
+        };
+        let next_project = format::encode(project);
+        if next_project.len() > MAX_PROJECT_BYTES {
+            return Err("Painted project exceeds the 32 MiB POC limit.".to_string());
+        }
+        let previous_project = std::mem::replace(&mut self.project, next_project);
+        if let Err(error) = self.reopen_project_preserving_view() {
+            self.project = previous_project;
+            return Err(error);
+        }
+        self.paint_working = None;
+        self.paint_normals = None;
+        Ok(())
+    }
+
+    pub fn has_pending_paint(&self) -> bool {
+        self.paint_working.is_some()
     }
 
     fn reopen_project_preserving_view(&mut self) -> Result<(), String> {

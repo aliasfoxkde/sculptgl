@@ -336,6 +336,10 @@ impl SculptApp {
                 if let Some(before) = self.pending_before.take() {
                     if self.tool == Tool::Sculpt {
                         self.session.end_stroke();
+                    } else if self.tool == Tool::Paint
+                        && let Err(error) = self.session.commit_paint()
+                    {
+                        self.status = error;
                     }
                     let saved = push_bounded_snapshot(&mut self.undo, before);
                     self.redo.clear();
@@ -417,6 +421,10 @@ impl SculptApp {
         if response.drag_stopped() {
             if self.tool == Tool::Sculpt {
                 self.session.end_stroke();
+            } else if self.tool == Tool::Paint
+                && let Err(error) = self.session.commit_paint()
+            {
+                self.status = error;
             }
             if let Some(before) = self.pending_before.take() {
                 let saved = push_bounded_snapshot(&mut self.undo, before);
@@ -843,6 +851,41 @@ mod tests {
         assert!(header.contains("property uchar red"));
         assert!(header.contains("property uchar green"));
         assert!(header.contains("property uchar blue"));
+    }
+
+    #[test]
+    fn paint_stroke_buffers_updates_until_one_project_commit() {
+        let mut session = SculptSession::new();
+        let before_project = session.save_project();
+        let before_vertices = session.vertices();
+
+        assert!(
+            session
+                .paint_projected([300.0, 300.0], [600.0, 600.0], 100.0, [1.0, 0.0, 0.0], 1.0)
+                .expect("first paint sample succeeds")
+        );
+        let _ = session
+            .paint_projected([305.0, 300.0], [600.0, 600.0], 100.0, [1.0, 0.0, 0.0], 1.0)
+            .expect("following paint sample succeeds");
+
+        assert!(session.has_pending_paint());
+        assert_ne!(session.vertices(), before_vertices);
+        session
+            .commit_paint()
+            .expect("paint commits once at stroke end");
+        assert!(!session.has_pending_paint());
+        assert_ne!(session.save_project(), before_project);
+    }
+
+    #[test]
+    fn paint_miss_does_not_leave_a_pending_project() {
+        let mut session = SculptSession::new();
+        assert!(
+            !session
+                .paint_projected([0.0, 0.0], [600.0, 600.0], 48.0, [1.0, 0.0, 0.0], 1.0)
+                .expect("paint miss is a valid input")
+        );
+        assert!(!session.has_pending_paint());
     }
 
     #[test]
