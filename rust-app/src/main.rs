@@ -58,7 +58,7 @@ impl SculptApp {
         ui.label("WORKSPACE");
         ui.selectable_value(&mut self.tool, Tool::Sculpt, "Sculpt");
         ui.selectable_value(&mut self.tool, Tool::Paint, "Paint");
-        ui.selectable_value(&mut self.tool, Tool::Orbit, "Orbit / pan");
+        ui.selectable_value(&mut self.tool, Tool::Orbit, "Orbit / move view");
         ui.add_space(8.0);
         ui.label("SCULPT BRUSH");
         egui::ComboBox::from_id_salt("simple-sculpt3d-brush")

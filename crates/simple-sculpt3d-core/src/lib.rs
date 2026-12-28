@@ -1,7 +1,8 @@
-//! Shared small sculpting session for the Rust SculptGL web app and FireCraft extension.
+//! Sculpt session used by the standalone Rust SculptGL web app.
 //!
 //! OxyBrush owns mesh operations and native project interchange. The host owns document
-//! persistence, UI state, and undo snapshots.
+//! persistence, UI state, and undo snapshots. FireCraft currently launches the web app and does
+//! not link this crate.
 
 use glam::{Mat4, Vec3, Vec4};
 use oxy_mesh::Mesh;

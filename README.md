@@ -2,12 +2,12 @@
 
 SimpleSculpt3D is the Rust and WebAssembly successor experiment for SculptGL. It keeps the first sculpting workflow small: shape a starter sphere, paint vertex colors, and share the mesh with OxyBrush.
 
-**Try it:** [aliasfoxkde.github.io/sculptgl](https://aliasfoxkde.github.io/sculptgl/)
+**Browser preview:** GitHub Pages is not enabled yet. This private repository is on a plan that does not support Pages for private repositories.
 
 ## Use it
 
 - Drag on the mesh in **Sculpt** mode to shape it. Pick Draw, Clay, Inflate, or Smooth and tune size and strength.
-- Choose **Paint** and drag to paint vertex color. Choose **Orbit / pan** and drag to turn the view. Scroll to zoom.
+- Choose **Paint** and drag to paint vertex color. Choose **Orbit / move view** and drag to turn the view. Scroll to zoom.
 - Drop an OxyBrush `.oxb` project or OBJ mesh onto the viewport.
 - Save the native OxyBrush `.oxb` project, export OBJ, or export colored PLY for OxyBrush and other mesh tools.
 
@@ -15,7 +15,7 @@ The browser build runs locally and does not upload meshes. The editor is a proof
 
 ## FireCraft extension
 
-The bundled FireCraft extension is named **SimpleSculpt3D** and stays disabled until enabled in Extensions. It opens this companion workspace. This first integration exchanges complete `.oxb` projects and interoperable OBJ/PLY meshes; 3D objects are not yet native FireCraft canvas objects.
+The bundled FireCraft extension is named **SimpleSculpt3D** and stays disabled until enabled in Extensions. It opens this companion in a new browser tab. Mesh files must be saved in the companion and opened in the other app explicitly; there is no direct app-to-app transfer, and 3D objects are not FireCraft canvas objects.
 
 ## Build locally
 
@@ -33,7 +33,9 @@ cd rust-app
 trunk build --release --dist ../public --public-url /sculptgl/
 ```
 
-The shared sculpt session uses OxyBrush's Rust project and mesh crates pinned to upstream commit [`a361351c9cedbfcfe9e72c628f912004ac772717`](https://github.com/crisprintsstuff/OxyBrush/commit/a361351c9cedbfcfe9e72c628f912004ac772717). OxyBrush is dual-licensed under MIT or Apache-2.0; see [OxyBrush licensing](https://github.com/crisprintsstuff/OxyBrush#license) for its code and asset terms.
+The SculptSession uses OxyBrush's Rust project and mesh crates pinned to upstream commit [`a361351c9cedbfcfe9e72c628f912004ac772717`](https://github.com/crisprintsstuff/OxyBrush/commit/a361351c9cedbfcfe9e72c628f912004ac772717). OxyBrush is dual-licensed under MIT or Apache-2.0; see [OxyBrush licensing](https://github.com/crisprintsstuff/OxyBrush#license) for its code and asset terms.
+
+See the [gap audit and ordered delivery roadmap](docs/SIMPLE-SCULPT3D-GAP-AUDIT-2026-12-27.md) for current evidence, limitations, and acceptance gates.
 
 ## License
 
