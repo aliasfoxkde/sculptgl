@@ -119,6 +119,7 @@ OxyBrush 6 web accepted an app-generated `.oxb`, round-tripped it and exported O
 - SculptGL source: `work/simple-sculpt3d-rust-2026-12-27` at `bace4c0c347c4d72b260854dda5cb18e7c9efd67`.
 - FireCraft extension and persistence: `work/simple-sculpt3d-extension-2026-12-27` at `c854fe9b` (pushed to `gitforge` and `origin`).
 - Pages artifact: `gh-pages` at `2480c7b60316ebec6bb07245126c762c7cb1eed0`; GitHub Pages run [52223242999](https://github.com/aliasfoxkde/sculptgl/actions/runs/52223242999) reported success, and a cache-busted live browser check returned the new artifact at HTTP 200.
+- Latest systematic-branch Pages artifact: `gh-pages` at `6b8e9549a6a63745626b00ceab791b97b8917b0c`; Pages run [52462291527](https://github.com/aliasfoxkde/sculptgl/actions/runs/52462291527) succeeded. The live index, JS and WASM returned HTTP 200 and Chromium rendered the 390×844 app without page errors or failed requests; see [systematic release receipt](evidence/SIMPLE-SCULPT3D-SYSTEMATIC-RELEASE-2026-12-29.md).
 - SculptGL unit tests: `cargo test --offline --manifest-path rust-app/Cargo.toml`, 18 passed after the input and cancellation hardening pass.
 - Browser build: `HOST_BUILD_LEASE_ACTIVE=1 RUSTUP_TOOLCHAIN=1.99.1 trunk build --release --dist ../public --public-url /sculptgl/`, passed at source `bace4c0c347c4d72b260854dda5cb18e7c9efd67`; the target is `wasm32-unknown-unknown`.
 - FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
