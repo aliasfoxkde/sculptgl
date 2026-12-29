@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OxyBrush 6 SimpleSculpt3D interoperability check</title>
+<pre id="result">Running…</pre>
+<script type="module">
+import init, { BrowserSculpt } from "./oxybrush6/pkg/oxy_web.js";
+const output = document.querySelector("#result");
+try {
+  await init();
+  const bytes = new Uint8Array(await (await fetch("./simple-sculpt3d-interop.oxb")).arrayBuffer());
+  const sculpt = new BrowserSculpt();
+  sculpt.open_project(bytes);
+  const triangles = sculpt.triangles();
+  const roundTrip = sculpt.save_project();
+  sculpt.open_project(roundTrip);
+  const obj = sculpt.export_obj();
+  output.textContent = JSON.stringify({
+    result: triangles > 0 && roundTrip.length > 0 && obj.length > 0 ? "PASS" : "FAIL",
+    inputBytes: bytes.length,
+    roundTripBytes: roundTrip.length,
+    objBytes: obj.length,
+    triangles,
+  }, null, 2);
+  document.documentElement.dataset.result = triangles > 0 && roundTrip.length > 0 && obj.length > 0 ? "pass" : "fail";
+  sculpt.free();
+} catch (error) {
+  output.textContent = `FAIL: ${error}`;
+  document.documentElement.dataset.result = "fail";
+}
+</script>
+</html>

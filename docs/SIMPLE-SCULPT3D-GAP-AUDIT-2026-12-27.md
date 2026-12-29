@@ -6,6 +6,12 @@ This is a tested proof of concept, not a finished SculptGL rewrite or a FireCraf
 
 The FireCraft change is a disabled-by-default launcher. It opens the companion in a browser tab; FireCraft does not depend on the sculpt core, exchange files directly, or store 3D meshes in its document. The public GitHub Pages artifact is reachable at `https://aliasfoxkde.github.io/sculptgl/`. Eighteen automated app tests pass, including buffered paint commit/miss/cancel behavior, malformed short inputs across all advertised formats, app-level oversized input rejection, depth ordering, and pinch/orbit view updates. A Playwright Chromium smoke pass covers the default mesh at desktop and 390×844 viewport sizes, browser OBJ import, paint stroke, and Undo. Physical touch hardware, pressure, accessibility, performance budgets, fuzzing, and independent format acceptance remain open.
 
+## OxyBrush 6.0.0 web package audit
+
+The official `OxyBrush-6.0.0-web-wasm.zip` was downloaded from the v6.0.0 release and verified against its published `SHA256SUMS.txt` (SHA-256 `0d2ceb484d426ad4d9746795e5bf3d7a4f7b8cc41c6533043228881888a269a8`). Its browser API exposes `.oxb` open/save, OBJ export and triangle count. The web package is not integrated as the SimpleSculpt3D runtime: this repository currently compiles the pinned OxyBrush Rust crates at `a361351c9cedbfcfe9e72c628f912004ac772717`. The web bundle's smaller public API does not establish compatibility for every OxyBrush desktop format or option.
+
+`tools/oxybrush6-interop.html` is a manual, browser-executable interoperability harness. It loads the official v6 package from a local `tools/oxybrush6/` directory, opens a `.oxb` produced by this app, checks a nonempty triangle count, reopens the package's saved `.oxb`, and verifies nonempty OBJ export. The official package and generated `.oxb` are intentionally not vendored. This test covers the SimpleSculpt-to-OxyBrush 6 direction only; OxyBrush 6-generated fixtures still need an independent import receipt.
+
 ## Gap register
 
 | Priority | Gap | Why it matters | Evidence to close |

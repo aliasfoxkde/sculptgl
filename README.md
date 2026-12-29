@@ -36,6 +36,8 @@ trunk build --release --dist ../public --public-url /sculptgl/
 
 The SculptSession uses OxyBrush's Rust project and mesh crates pinned to upstream commit [`a361351c9cedbfcfe9e72c628f912004ac772717`](https://github.com/crisprintsstuff/OxyBrush/commit/a361351c9cedbfcfe9e72c628f912004ac772717). OxyBrush is dual-licensed under MIT or Apache-2.0; see [OxyBrush licensing](https://github.com/crisprintsstuff/OxyBrush#license) for its code and asset terms.
 
+The `.oxb` and OBJ path has also been checked with the official [OxyBrush 6.0.0 web package](https://github.com/crisprintsstuff/OxyBrush/releases/tag/v6.0.0). See the [reproducible interoperability harness](tools/oxybrush6/README.md) and its scope limits.
+
 See the [gap audit and ordered delivery roadmap](docs/SIMPLE-SCULPT3D-GAP-AUDIT-2026-12-27.md) for current evidence, limitations, and acceptance gates.
 
 ## License
