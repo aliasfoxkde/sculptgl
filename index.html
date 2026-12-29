@@ -11,7 +11,7 @@
 <script type="module">
 import init, * as bindings from '/sculptgl/simple-sculpt3d-e4c4b08abb113639.js';
 
-const wasm = await init({ module_or_path: '/sculptgl/simple-sculpt3d-3ec348bfd4c30391_bg.wasm' });
+const wasm = await init({ module_or_path: '/sculptgl/simple-sculpt3d-1765c439e376e876_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -27,7 +27,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       #simple-sculpt3d-status { min-height: 0; padding: 0 12px; color: #aab5c5; }
       #simple-sculpt3d-status:empty { display: none; }
     </style>
-  <link rel="modulepreload" href="/sculptgl/simple-sculpt3d-e4c4b08abb113639.js" crossorigin="anonymous" integrity="sha384-QR9HY9ayn/1Pjr1AqWnvBDSbWMH7ugOi3bOQrstRgVSz78/7y44s8s/F4z/v9C9m"><link rel="preload" href="/sculptgl/simple-sculpt3d-3ec348bfd4c30391_bg.wasm" crossorigin="anonymous" integrity="sha384-VZ17BJpmVYWsezoYL28o7BGIMexeH5h7pKXfdXZ76DqHEfjaXX0ptq4QuWuIyDdQ" as="fetch" type="application/wasm"></head>
+  <link rel="modulepreload" href="/sculptgl/simple-sculpt3d-e4c4b08abb113639.js" crossorigin="anonymous" integrity="sha384-QR9HY9ayn/1Pjr1AqWnvBDSbWMH7ugOi3bOQrstRgVSz78/7y44s8s/F4z/v9C9m"><link rel="preload" href="/sculptgl/simple-sculpt3d-1765c439e376e876_bg.wasm" crossorigin="anonymous" integrity="sha384-5dr/eanFXE7i6v0O5XRJqLPn9NR7rcrthBs1tBKzB4jJBHgCad0CQp+ypVlUm3ZQ" as="fetch" type="application/wasm"></head>
   <body>
     <canvas id="simple-sculpt3d-canvas"></canvas>
     <input id="simple-sculpt3d-file-picker" type="file" accept=".oxb,.obj,.stl,.ply,application/octet-stream,text/plain" hidden />
