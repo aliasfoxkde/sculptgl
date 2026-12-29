@@ -307,14 +307,15 @@ impl eframe::App for SculptApp {
                 let (rect, response) = ui.allocate_exact_size(available, Sense::drag());
                 self.handle_viewport_input(rect, &response);
                 paint_mesh(ui, rect, &self.session, &mut self.render_texture);
-                if response.hovered() && self.tool != Tool::Orbit {
-                    if let Some(pointer) = response.hover_pos() {
-                        ui.painter().circle_stroke(
-                            pointer,
-                            self.brush_radius * rect.width().min(rect.height()),
-                            Stroke::new(1.0, Color32::from_white_alpha(180)),
-                        );
-                    }
+                if response.hovered()
+                    && self.tool != Tool::Orbit
+                    && let Some(pointer) = response.hover_pos()
+                {
+                    ui.painter().circle_stroke(
+                        pointer,
+                        self.brush_radius * rect.width().min(rect.height()),
+                        Stroke::new(1.0, Color32::from_white_alpha(180)),
+                    );
                 }
                 ui.painter().text(
                     rect.left_bottom() + Vec2::new(14.0, -12.0),
@@ -337,33 +338,32 @@ impl SculptApp {
             return;
         }
         let multi_touch = response.ctx.input(|input| input.multi_touch());
-        if let Some(gesture) = multi_touch {
-            if apply_multitouch(
+        if let Some(gesture) = multi_touch
+            && apply_multitouch(
                 &mut self.session,
                 rect,
                 gesture.center_pos,
                 gesture.translation_delta,
                 gesture.zoom_delta,
-            ) {
-                if let Some(before) = self.pending_before.take() {
-                    if self.tool == Tool::Sculpt {
-                        self.session.end_stroke();
-                    } else if self.tool == Tool::Paint
-                        && let Err(error) = self.session.commit_paint()
-                    {
-                        self.status = error;
-                    }
-                    let saved = push_bounded_snapshot(&mut self.undo, before);
-                    self.redo.clear();
-                    self.status = if saved {
-                        "Mesh edit recorded".to_string()
-                    } else {
-                        "Mesh edit completed; this project is too large for undo history."
-                            .to_string()
-                    };
+            )
+        {
+            if let Some(before) = self.pending_before.take() {
+                if self.tool == Tool::Sculpt {
+                    self.session.end_stroke();
+                } else if self.tool == Tool::Paint
+                    && let Err(error) = self.session.commit_paint()
+                {
+                    self.status = error;
                 }
-                return;
+                let saved = push_bounded_snapshot(&mut self.undo, before);
+                self.redo.clear();
+                self.status = if saved {
+                    "Mesh edit recorded".to_string()
+                } else {
+                    "Mesh edit completed; this project is too large for undo history.".to_string()
+                };
             }
+            return;
         }
         let aspect = (rect.width() / rect.height().max(1.0)).max(0.01);
         if response.drag_started() {
@@ -399,34 +399,34 @@ impl SculptApp {
                     Tool::Orbit => {}
                 }
             }
-        } else if response.dragged() {
-            if let Some(pointer) = response.interact_pointer_pos() {
-                match self.tool {
-                    Tool::Sculpt => {
-                        self.session.move_stroke(
-                            ndc_x(rect, pointer),
-                            ndc_y(rect, pointer),
-                            aspect,
-                            1.0,
-                        );
+        } else if response.dragged()
+            && let Some(pointer) = response.interact_pointer_pos()
+        {
+            match self.tool {
+                Tool::Sculpt => {
+                    self.session.move_stroke(
+                        ndc_x(rect, pointer),
+                        ndc_y(rect, pointer),
+                        aspect,
+                        1.0,
+                    );
+                }
+                Tool::Paint => {
+                    if let Err(error) = self.session.paint_projected(
+                        [pointer.x - rect.left(), pointer.y - rect.top()],
+                        [rect.width(), rect.height()],
+                        self.brush_radius * rect.width().min(rect.height()),
+                        self.paint_color,
+                        self.strength,
+                    ) {
+                        self.status = error;
                     }
-                    Tool::Paint => {
-                        if let Err(error) = self.session.paint_projected(
-                            [pointer.x - rect.left(), pointer.y - rect.top()],
-                            [rect.width(), rect.height()],
-                            self.brush_radius * rect.width().min(rect.height()),
-                            self.paint_color,
-                            self.strength,
-                        ) {
-                            self.status = error;
-                        }
-                    }
-                    Tool::Orbit => {
-                        let total = response.drag_delta();
-                        let delta = total - self.last_orbit_delta;
-                        self.last_orbit_delta = total;
-                        self.session.orbit(delta.x * 0.008, delta.y * 0.008);
-                    }
+                }
+                Tool::Orbit => {
+                    let total = response.drag_delta();
+                    let delta = total - self.last_orbit_delta;
+                    self.last_orbit_delta = total;
+                    self.session.orbit(delta.x * 0.008, delta.y * 0.008);
                 }
             }
         }
@@ -563,7 +563,7 @@ fn paint_mesh(
     let mut pixels = vec![Color32::TRANSPARENT; width * height];
     let mut depth = vec![f32::INFINITY; width * height];
     let light_direction = Vec3::new(-0.25, 0.45, 1.0).normalize();
-    for tri in indices.chunks_exact(3) {
+    for tri in indices.as_chunks::<3>().0 {
         let mut screen = [Pos2::ZERO; 3];
         let mut ndc_depth = [0.0; 3];
         let mut colors = [Vec3::ZERO; 3];
@@ -600,10 +600,12 @@ fn paint_mesh(
             &mut depth,
             width,
             height,
-            screen,
-            ndc_depth,
-            colors,
-            lights,
+            RasterTriangle {
+                points: screen,
+                point_depth: ndc_depth,
+                colors,
+                lights,
+            },
         );
     }
     let image = egui::ColorImage::new([width, height], pixels);
@@ -623,16 +625,26 @@ fn paint_mesh(
     );
 }
 
+struct RasterTriangle {
+    points: [Pos2; 3],
+    point_depth: [f32; 3],
+    colors: [Vec3; 3],
+    lights: [f32; 3],
+}
+
 fn rasterize_triangle(
     pixels: &mut [Color32],
     depth: &mut [f32],
     width: usize,
     height: usize,
-    points: [Pos2; 3],
-    point_depth: [f32; 3],
-    colors: [Vec3; 3],
-    lights: [f32; 3],
+    triangle: RasterTriangle,
 ) {
+    let RasterTriangle {
+        points,
+        point_depth,
+        colors,
+        lights,
+    } = triangle;
     let min_x = points
         .iter()
         .map(|p| p.x.floor() as i32)
@@ -1137,20 +1149,24 @@ mod tests {
             &mut depth,
             4,
             4,
-            points,
-            [0.5; 3],
-            [Vec3::X; 3],
-            [0.0; 3],
+            RasterTriangle {
+                points,
+                point_depth: [0.5; 3],
+                colors: [Vec3::X; 3],
+                lights: [0.0; 3],
+            },
         );
         rasterize_triangle(
             &mut pixels,
             &mut depth,
             4,
             4,
-            points,
-            [-0.5; 3],
-            [Vec3::Y; 3],
-            [0.0; 3],
+            RasterTriangle {
+                points,
+                point_depth: [-0.5; 3],
+                colors: [Vec3::Y; 3],
+                lights: [0.0; 3],
+            },
         );
 
         assert!(pixels.iter().any(|color| color.g() > color.r()));
@@ -1187,7 +1203,7 @@ mod tests {
 
     fn mesh_signature(vertices: &[f32]) -> [f32; 4] {
         let mut signature = [0.0; 4];
-        for vertex in vertices.chunks_exact(10) {
+        for vertex in vertices.as_chunks::<10>().0 {
             signature[0] += vertex[0];
             signature[1] += vertex[1];
             signature[2] += vertex[2];
