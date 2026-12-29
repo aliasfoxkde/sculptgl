@@ -17,6 +17,7 @@ The official `OxyBrush-6.0.0-web-wasm.zip` was downloaded from the v6.0.0 releas
 | Priority | Gap | Why it matters | Evidence to close |
 | --- | --- | --- | --- |
 | Resolved | Sculpt brush controls were not applied to the engine | `show_tools()` now synchronizes selected brush, radius, strength, and mirror settings before the next stroke. | `brush_control_state_is_applied_before_the_next_sculpt_stroke` passes. |
+| Resolved | Strict Clippy rejected existing viewport/rasterizer code | Collapsed nested input conditions, used fixed-size array chunks, and grouped triangle raster data into `RasterTriangle`. | `cargo clippy --offline --manifest-path rust-app/Cargo.toml --all-targets -- -D warnings` passes at source `e9f2b6ae785d26cf07a5b59409666fea7174e6e9`. |
 | Resolved | No public preview URL | The user approved public repository visibility and Pages enablement. | Pages reports the latest `gh-pages` deployment built; the URL returns the new browser app. |
 | P0 | Physical touch and full gesture evidence are incomplete | A build-matched Chromium smoke pass shows the default sphere, a paint stroke, Undo, and browser OBJ import at a 390×844 viewport. The mobile viewport is emulated in desktop Chromium; this does not verify touch hardware, pressure, pinch, or two-finger orbit. | Repeat the interaction matrix on physical touch hardware and record successful sculpt, paint, orbit, zoom, and import/export results. |
 | P0 | FireCraft is launcher-only | The extension does not use `simple-sculpt3d-core`; there is no 3D object, canonical document persistence, or shared undo authority. FireCraft currently has no native 3D mesh model, so the companion/manual-file boundary is the supported architecture for this POC. | Keep the boundary explicit; any future native integration needs a canonical FireCraft document/session/undo design first. |
@@ -111,7 +112,7 @@ The app now rejects source files over 32 MiB before decoding. OxyBrush additiona
 
 ## Immediate next action
 
-Complete independent-reader checks for the four current formats and benchmark the renderer/paint path on representative meshes. Physical touch, accessibility, fuzzing, remote CI, and wider format support remain explicit follow-up gates.
+OxyBrush 6 web accepted an app-generated `.oxb`, round-tripped it, and exported OBJ. Next, test OxyBrush 6-generated `.oxb` input and independently parse the current OBJ, STL and colored PLY exports; then benchmark the renderer/paint path on representative meshes. Physical touch, accessibility, fuzzing, remote CI, and wider format support remain explicit follow-up gates.
 
 ## Current evidence and exact heads
 
@@ -123,3 +124,4 @@ Complete independent-reader checks for the four current formats and benchmark th
 - FireCraft persistence test: `cargo test --offline --manifest-path app/Cargo.toml simple_sculpt3d_opt_in_preference_survives_workspace_restart`, 1 passed.
 - Chromium browser screenshots plus OBJ, paint, and Undo smoke details: [browser evidence](evidence/SIMPLE-SCULPT3D-BROWSER-SMOKE-2026-12-28.md). The latest artifact imported the OBJ and updated status without another UI interaction.
 - GitHub Actions checks at initial source commits `27527b8db6bf119f357663d23bfa75ad1bd5c2d7` and `51c8defff7c518f1e56bcd05bd5bae29b656760b` could not start. GitHub's check annotation says recent account payments failed or the spending limit needs to be increased. No successful remote CI receipt exists for the exact current source head. The exact local build and test receipts above are the current evidence.
+- Systematic enhancement branch `work/sculptgl-systematic-enhancements-2026-12-29` at source `e9f2b6ae785d26cf07a5b59409666fea7174e6e9`: 18 tests, strict all-target Clippy, WASM check and formatting passed; the official OxyBrush 6 web interoperability result is in [its receipt](evidence/OXYBRUSH-6-INTEROP-2026-12-29.md). The exact-source remote checks and updated Pages artifact have not been run for this branch.
