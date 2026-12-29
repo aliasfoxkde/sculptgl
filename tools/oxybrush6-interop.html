@@ -16,15 +16,25 @@ try {
   const roundTrip = sculpt.save_project();
   sculpt.open_project(roundTrip);
   const obj = sculpt.export_obj();
+  const officialProject = new BrowserSculpt();
+  const officialBytes = officialProject.save_project();
+  const officialReader = new BrowserSculpt();
+  officialReader.open_project(officialBytes);
+  const officialTriangles = officialReader.triangles();
+  window.oxybrush6GeneratedProject = Array.from(officialBytes);
   output.textContent = JSON.stringify({
-    result: triangles > 0 && roundTrip.length > 0 && obj.length > 0 ? "PASS" : "FAIL",
+    result: triangles > 0 && roundTrip.length > 0 && obj.length > 0 && officialTriangles > 0 ? "PASS" : "FAIL",
     inputBytes: bytes.length,
     roundTripBytes: roundTrip.length,
     objBytes: obj.length,
     triangles,
+    officialProjectBytes: officialBytes.length,
+    officialProjectTriangles: officialTriangles,
   }, null, 2);
-  document.documentElement.dataset.result = triangles > 0 && roundTrip.length > 0 && obj.length > 0 ? "pass" : "fail";
+  document.documentElement.dataset.result = triangles > 0 && roundTrip.length > 0 && obj.length > 0 && officialTriangles > 0 ? "pass" : "fail";
   sculpt.free();
+  officialProject.free();
+  officialReader.free();
 } catch (error) {
   output.textContent = `FAIL: ${error}`;
   document.documentElement.dataset.result = "fail";
